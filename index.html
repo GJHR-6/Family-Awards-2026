@@ -147,7 +147,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 6px;letter-spa
 <div id="a" class="hide"></div>
 
 <script src="navidad.js?v=4"></script>
-<script src="sonidos.js?v=2"></script>
+<script src="sonidos.js?v=3"></script>
 <script src="podio.js?v=2"></script>
 <script>
 const SB_URL='https://xfyfyemujjstoexybsup.supabase.co';
@@ -278,6 +278,7 @@ function renderScreen(){
   const st=S.state;if(!st)return;const c=st.cur;
   const sig=JSON.stringify([st.title,st.voters,st.cats,c]);
   if(sig===S.key)return;const first=!S.key;S.key=sig;
+  const now=c?c.id+c.status:'';if(S.was!=null&&S.was!==now&&c&&c.status==='voting'&&window.Sonido)Sonido.play('abrir');S.was=now;
   const root=$('#s'),res=!!c&&c.status==='revealed';
   if(res&&!Podio.stale(c)){$('#vc').textContent=vcount(st);Podio.update(c);return;} // no redibujar: cortaría la animación
   let h='<div class="s-top"><h1 class="gold">'+esc(st.title)+'</h1><div class="s-live"><span class="dot"></span> <span id="vc">'+vcount(st)+'</span></div></div><div class="s-main">';

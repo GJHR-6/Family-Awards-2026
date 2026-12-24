@@ -27,6 +27,11 @@ function kit(cx,out){
       p.pan.value=-dir*.85;p.pan.setValueAtTime(-dir*.85,t);p.pan.linearRampToValueAtTime(dir*.85,t+dur);
       for(let u=.1,i=0;u<dur-.2;u+=.28,i++){k._.jingle(t+u,i%2?.07:.13);[0,.08].forEach((x,j)=>k._.osc('triangle',t+u+x,.05,j?560:740,.09,{to:300}));}
       k.jojojo(t+dur*.48);},
+    // abrir un regalo: jalar el listón, rasgar el papel, destapar la caja y la sorpresa
+    abrir:t=>{noise(t,.42,'bandpass',700,.3,{a:.3,to:3800,q:2.5});osc('sine',t+.05,.36,380,.07,{to:1200});
+      [[.5,.3],[.86,.22],[1.12,.42]].forEach(([x,d],k)=>{noise(t+x,d,'bandpass',1700+k*500,.26,{a:.03,to:4200,q:.7});for(let u=0;u<d;u+=.014+Math.random()*.016)noise(t+x+u,.018,'highpass',2200+Math.random()*3500,.16+Math.random()*.26);});
+      osc('sine',t+1.62,.13,210,.45,{to:720});thump(t+1.64,.28);
+      [72,76,79,84,88,91,96].forEach((m,i)=>bell(t+1.74+i*.06,m,.12,1.2));chord(t+2.16,[60,67,72,76],.95,.05);noise(t+1.74,1.1,'highpass',6500,.07,{a:.12});},
     paquete:t=>{osc('sine',t,.7,1500,.05,{a:.05,to:620,vib:7});bell(t+.05,91,.04,.5);},
     fila:(t,r=5)=>{const m=[84,81,79,76,72][Math.min(4,Math.max(0,r-4))];osc('triangle',t,.3,N(m),.24);bell(t+.05,m+12,.07,.6);},
     regalo:t=>[79,83,86,91].forEach((m,i)=>bell(t+i*.07,m,.1,.5)),
