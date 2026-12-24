@@ -99,7 +99,7 @@ const xm=()=>document.documentElement.classList.contains('navidad');
 const snd=(n,a)=>{try{if(window.Sonido)Sonido.play(n,a);}catch(e){}};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const anim=(el,k,o)=>el.animate(k,Object.assign({fill:'backwards',easing:'ease-out'},o));
-const ms=(r,top)=>{if(!xm())return r<4?1500:900;return r===1?6400+(top>1?17800:0):r<4?4200:900;}; // al final entra Don Carbón
+const ms=(r,top,robo=true)=>{if(!xm())return r<4?1500:900;return r===1?6400+(top>1?(robo?8400:3400):0):r<4?4200:900;}; // al final entra Don Carbón
 const votes=v=>v+' voto'+(v===1?'':'s');
 let S=null;
 function mount(box,c){
@@ -150,32 +150,32 @@ function say(g,k){const old=g.querySelector('.say');if(old)old.remove();const b=
 async function heist(me){
   const ok=()=>me===S&&me.box.isConnected,e=el(1),g=e.querySelector('.c-heist'),prize=e.querySelector('.prize');
   g.classList.add('on');snd('cuerda');
-  await anim(g,[{transform:'translateY(-90vh) rotate(5deg)'},{transform:'translateY(5vh) rotate(-3deg)',offset:.75},{transform:'none'}],{duration:1000}).finished;if(!ok())return;
-  let b=say(g,'roba');await wait(2700);if(!ok())return;
+  await anim(g,[{transform:'translateY(-90vh) rotate(5deg)'},{transform:'translateY(5vh) rotate(-3deg)',offset:.75},{transform:'none'}],{duration:600}).finished;if(!ok())return;
+  let b=say(g,'roba');await wait(900);if(!ok())return;
   const p=prize.getBoundingClientRect(),h=g.querySelector('.grab').getBoundingClientRect(),to=`translate(${h.left+h.width/2-p.left-p.width/2}px,${h.top+h.height/2-p.top-p.height/2}px)`;
   snd('robo');g.classList.add('laugh');
-  const held=anim(prize,[{transform:'none'},{transform:to+' rotate(-14deg) scale(.8)'}],{duration:500,fill:'both'});await held.finished;if(!ok())return;
-  b.remove();snd('risa');await wait(1300);if(!ok())return;
+  const held=anim(prize,[{transform:'none'},{transform:to+' rotate(-14deg) scale(.8)'}],{duration:400,fill:'both'});await held.finished;if(!ok())return;
+  await wait(800);if(!ok())return;b.remove();
   g.classList.remove('laugh');snd('achu');
-  anim(g,[{transform:'none'},{transform:'rotate(-9deg) scale(1.05,.95)',offset:.6},{transform:'rotate(13deg)',offset:.72},{transform:'none'}],{duration:900});await wait(620);if(!ok())return;
+  anim(g,[{transform:'none'},{transform:'rotate(-9deg) scale(1.05,.95)',offset:.6},{transform:'rotate(13deg)',offset:.72},{transform:'none'}],{duration:800});await wait(560);if(!ok())return;
   b=say(g,'devuelve');
-  held.cancel();anim(prize,[{transform:to+' rotate(-14deg) scale(.8)'},{transform:'translateY(-13vh) rotate(190deg) scale(1.1)',offset:.55},{transform:'rotate(360deg)'}],{duration:900,easing:'ease-in-out'});snd('lanzar');
-  await wait(900);if(!ok())return;snd('regalo');pop(prize,40);
-  await wait(1700);if(!ok())return;b.remove();snd('cuerda');
-  await anim(g,[{transform:'none'},{transform:'translateY(3vh)',offset:.25},{transform:'translateY(-95vh)'}],{duration:800,easing:'ease-in'}).finished;
+  held.cancel();anim(prize,[{transform:to+' rotate(-14deg) scale(.8)'},{transform:'translateY(-13vh) rotate(190deg) scale(1.1)',offset:.55},{transform:'rotate(360deg)'}],{duration:650,easing:'ease-in-out'});snd('lanzar');
+  await wait(650);if(!ok())return;snd('regalo');pop(prize,40);
+  await wait(950);if(!ok())return;b.remove();snd('cuerda');
+  await anim(g,[{transform:'none'},{transform:'translateY(3vh)',offset:.25},{transform:'translateY(-95vh)'}],{duration:420,easing:'ease-in'}).finished;
   g.classList.remove('on');
 }
 async function goblin(r){
   const e=el(r),g=(r<4?e:e.parentNode).querySelector('.c-gob'),side=r===2?-1:1;
   const loot=e.querySelector('.loot')||giveLoot(r);
   g.classList.add('on','hop');snd('saltos');
-  await anim(g,[{transform:`translateX(${side*48}vw)`},{transform:'none'}],{duration:1500,easing:'linear'}).finished;
+  await anim(g,[{transform:`translateX(${side*48}vw)`},{transform:'none'}],{duration:900,easing:'linear'}).finished;
   g.classList.remove('hop');
   snd('robo');
   const a=loot.getBoundingClientRect(),b=g.querySelector('.held').getBoundingClientRect();
-  await anim(loot,[{transform:'none'},{transform:`translate(${(b.left-a.left)*.5}px,${(b.top-a.top)*.5-50}px) rotate(-160deg)`},{transform:`translate(${b.left-a.left}px,${b.top-a.top}px) rotate(-360deg)`}],{duration:650}).finished;
+  await anim(loot,[{transform:'none'},{transform:`translate(${(b.left-a.left)*.5}px,${(b.top-a.top)*.5-50}px) rotate(-160deg)`},{transform:`translate(${b.left-a.left}px,${b.top-a.top}px) rotate(-360deg)`}],{duration:450}).finished;
   loot.remove();
-  const x=goblinEnd(r);if(x){snd('carbon');await toss(x.c,g,750);const b=say(g,'ultimo');await wait(2900);b.remove();snd('risa');}
+  const x=goblinEnd(r);if(x){snd('carbon');const b=say(g,'ultimo');await toss(x.c,g,750);await wait(1450);b.remove();snd('risa');}
 }
 const DOOR={3:['translateX(55vw)','none'],2:['translateX(-60vw)','none'],1:['translateY(-95vh) rotate(-7deg)','none']};
 async function award(r,d){
@@ -206,18 +206,19 @@ async function run(){
       else{snd('fila',r);anim(text(r,d),[{opacity:0,transform:'translateY(40px) scale(.94)'},{opacity:1,transform:'none'}],{duration:600});}
       if(me===S){const x=consol(r);if(x){slam(x);if(r===me.top)snd('regalo');}}
       if(me!==S)return;
-      if(xm()&&r===1&&me.top>1){await wait(2600);if(me===S&&me.box.isConnected)await heist(me);if(me===S&&me.box.isConnected)await goblin(me.top);}
+      if(xm()&&r===1&&me.top>1){await wait(600);if(me===S&&me.box.isConnected&&me.robo)await heist(me);if(me===S&&me.box.isConnected)await goblin(me.top);}
     }catch(e){if(me===S&&me.box.isConnected)console.error(e);}
-    await wait(Math.max(250,ms(r,me.top)-(Date.now()-t0)));
+    await wait(Math.max(250,ms(r,me.top,me.robo)-(Date.now()-t0)));
   }
   me.busy=false;
 }
 /* instant: la página se abrió con los resultados ya puestos */
-function update(c,instant){
+function update(c,instant,robo=true){
+  S.robo=robo; // interruptor del panel: robo de la copa
   const map={};c.results.forEach(x=>map[x.rank]=x);
   for(let r=S.top;r>=1;r--)if(map[r]&&!S.seen.has(r)){S.seen.add(r);if(instant)still(r,map[r]);else S.q.push([r,map[r]]);}
   if(!instant)run();
 }
 window.Podio={ms,mount,update,stale:c=>!S||!S.box.isConnected||S.id!==c.id||S.top!==c.top||S.seen.size>c.reveal,
-  total:(from,top)=>{let t=0;for(let r=top-from;r>=1;r--)t+=ms(r,top);return t;}};
+  total:(from,top,robo=true)=>{let t=0;for(let r=top-from;r>=1;r--)t+=ms(r,top,robo);return t;}};
 })();
