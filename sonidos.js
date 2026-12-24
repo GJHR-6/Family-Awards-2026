@@ -40,6 +40,7 @@ function kit(cx,out){
     tren:t=>{const wh=(u,d)=>{[67,71,74,78].forEach(m=>osc('sawtooth',t+u,d,N(m),.05,{a:.08,lp:1500,vib:5}));noise(t+u,d,'bandpass',1500,.07,{a:.06,q:1});},ch=(u,v)=>{noise(t+u,.13,'bandpass',620,v,{q:.8});osc('sine',t+u,.1,85,v*.9,{to:45});};
       wh(.1,.5);wh(.75,1.1);for(let u=.2,g=.17;u<4.3;u+=g,g*=1.055)ch(u,.1+.22*u/4.3);noise(t+4.3,1.1,'highpass',3200,.16,{a:.05});
       [4.8,5.3,5.8,6.3].forEach(u=>bell(t+u,83,.14,1));wh(6.5,.7);for(let u=6.8,g=.46;u<9.6;u+=g,g=Math.max(.13,g*.86))ch(u,.32*(1-(u-6.8)/3.4));},
+    elfos:t=>{for(let i=0;i<12;i++){const u=i*.19;osc('sine',t+u,.12,420+i*38,.11,{to:760+i*48});bell(t+u+.05,[72,76,79,84][i%4]+(i>5?12:0),.06,.5);}jingle(t+2.2,.1);jingle(t+2.4,.1);},
     fila:(t,r=5)=>{const m=[84,81,79,76,72][Math.min(4,Math.max(0,r-4))];osc('triangle',t,.3,N(m),.24);bell(t+.05,m+12,.07,.6);},
     regalo:t=>[79,83,86,91].forEach((m,i)=>bell(t+i*.07,m,.1,.5)),
     saltos:t=>[0,.6,1.2].forEach((x,i)=>{osc('sine',t+x,.26,150+i*22,.36,{to:430+i*40,vib:19});thump(t+x+.3,.24);}),

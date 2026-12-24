@@ -65,6 +65,7 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--gold);outline-of
 .vit h3{font-family:'Bebas Neue';font-weight:400;font-size:32px;line-height:1;color:var(--gold);text-align:center;margin:0}
 .vit>p{text-align:center;margin:8px 0 0;color:var(--mut);line-height:1.4}.vit .tot{font-size:18px;font-weight:700;color:var(--text)}
 .vit .gr{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 8px;margin-top:14px}.vit .gr div{text-align:center;font-size:11.5px;line-height:1.2;overflow-wrap:anywhere;border-bottom:3px solid #8a5a34;padding-bottom:7px}.vit .gr svg{height:74px;display:block;margin:0 auto 5px}
+.elfs{display:flex;flex-direction:column;gap:8px;margin:14px 0}.elfs>div{display:flex;align-items:center;gap:8px}.elfs .velf{height:58px;width:44px;flex:none}.elfs span{flex:1;font-weight:700;line-height:1.15}.elfs .btn[aria-pressed=true]{background:var(--gold);color:#2b1a00;border-color:var(--gold)}
 .rk span{flex:1;font-weight:600}.rk i{font-style:normal;color:var(--mut);font-size:14px}
 
 /* screen */
@@ -159,9 +160,9 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 6px;letter-spa
 <div id="a" class="hide"></div>
 
 <script src="navidad.js?v=5"></script>
-<script src="sonidos.js?v=7"></script>
-<script src="podio.js?v=9"></script>
-<script src="final.js?v=1"></script>
+<script src="sonidos.js?v=8"></script>
+<script src="podio.js?v=10"></script>
+<script src="final.js?v=2"></script>
 <script src="regalo.js?v=1"></script>
 <script>
 const SB_URL='https://xfyfyemujjstoexybsup.supabase.co';
@@ -364,6 +365,7 @@ async function startFinale(st,inst){
   const me=S.fin={},ok=()=>S.fin===me;S.key='fin';
   let l;try{l=Final.rank(await rpc('p_results',{p_ev:P_EV}));}catch(e){if(ok()){S.fin=null;S.key=inst?'':'fin';}return;}
   if(!ok())return;
+  const gente=Promise.all([rpc('p_people',{p_ev:P_EV}),rpc('p_elves',{p_ev:P_EV})]).catch(()=>[[],{}]);
   Regalo.cancel();rpc('p_jokes',{p_ev:P_EV}).then(Podio.setJokes).catch(()=>{});
   const root=$('#s'),paint=(res,body)=>{root.classList.remove('lobby');root.classList.add('finale');root.classList.toggle('res',res);root.innerHTML='<div class="s-top"><h1 class="gold">'+esc(st.title)+'</h1><div class="s-live"><span class="dot"></span> <span id="vc">'+vcount(S.state)+'</span></div></div><div class="s-main">'+body+'</div>';};
   if(!inst)paint(false,'<div class="s-cat fin-t"><div class="k">Última parada</div><h2 class="gold">La gran final</h2><div class="d">Ya llega el tren con los más premiados de la noche</div></div>');
@@ -373,7 +375,9 @@ async function startFinale(st,inst){
   paint(true,'<div class="s-cat"><div class="k">La gran final</div><h2 class="gold" style="font-size:clamp(34px,4.2vw,76px);margin:.05em 0">Los más premiados de la noche</h2></div><div id="stage"></div>');
   if(!top){$('#stage').innerHTML='<p style="text-align:center">Todavía no hay medallas.</p>';return;}
   Podio.mount($('#stage'),{id:'final',top});
-  if(!inst)await new Promise(r=>setTimeout(r,900));
+  const [nom,sexo]=await gente;if(!ok())return;
+  Final.people(nom.filter(n=>!PAIR.test(n)&&!NOBODY.test(n)),sexo||{},inst);
+  if(!inst)await new Promise(r=>setTimeout(r,Final.POP));
   if(ok())Podio.update({results:l.slice(0,top)},inst,S.state.heist!==false,S.state.coal!==false);
 }
 function renderScreen(){
@@ -510,7 +514,7 @@ function renderAdmin(){
   const st=A.st;if(!st)return;
   const sig=JSON.stringify([st,A.confirm]);if(sig===A.key)return;
   const ae=document.activeElement;if(ae&&ae.id==='ttl'&&!A.force)return;A.key=sig;document.title='Panel · '+st.title;
-  let h='<div class="a-bar"><div class="a-row"><a class="btn sm ghost a-link" href="'+esc(HOME)+'">← Premiaciones</a><h1 class="gold" style="font-size:34px;flex:1">Panel</h1><span class="pill">'+st.voters+' conectados</span></div><div class="a-row" style="margin-top:8px"><input id="ttl" value="'+esc(st.title)+'" style="flex:1;min-width:160px"><button class="btn sm ghost" id="ttlb">Guardar título</button></div><div class="a-row" style="margin-top:8px"><a class="btn sm ghost" style="text-decoration:none" href="#pantalla" target="_blank">Abrir pantalla</a><button class="btn sm ghost" id="showqr">Ver QR</button><button class="btn sm ghost" id="robo" aria-pressed="'+(st.heist!==false)+'">😈 Robo de la copa: '+(st.heist!==false?'SÍ':'NO')+'</button><button class="btn sm ghost" id="carb" aria-pressed="'+(st.coal!==false)+'">⚫ Carbón al último: '+(st.coal!==false?'SÍ':'NO')+'</button><button class="btn sm ghost" id="chis">✏️ Chistes del duende</button><button class="btn sm'+(st.finale?'':' ghost')+'" id="fin">🚂 '+(st.finale?'Cerrar la gran final':A.confirm==='fin'?'¿Mostrar la gran final? Tocá otra vez':'Gran final')+'</button><button class="btn sm ghost" id="copyl">Copiar link de votación</button><button class="btn sm ghost" id="logout">Salir</button></div></div>';
+  let h='<div class="a-bar"><div class="a-row"><a class="btn sm ghost a-link" href="'+esc(HOME)+'">← Premiaciones</a><h1 class="gold" style="font-size:34px;flex:1">Panel</h1><span class="pill">'+st.voters+' conectados</span></div><div class="a-row" style="margin-top:8px"><input id="ttl" value="'+esc(st.title)+'" style="flex:1;min-width:160px"><button class="btn sm ghost" id="ttlb">Guardar título</button></div><div class="a-row" style="margin-top:8px"><a class="btn sm ghost" style="text-decoration:none" href="#pantalla" target="_blank">Abrir pantalla</a><button class="btn sm ghost" id="showqr">Ver QR</button><button class="btn sm ghost" id="robo" aria-pressed="'+(st.heist!==false)+'">😈 Robo de la copa: '+(st.heist!==false?'SÍ':'NO')+'</button><button class="btn sm ghost" id="carb" aria-pressed="'+(st.coal!==false)+'">⚫ Carbón al último: '+(st.coal!==false?'SÍ':'NO')+'</button><button class="btn sm ghost" id="chis">✏️ Chistes del duende</button><button class="btn sm'+(st.finale?'':' ghost')+'" id="fin">🚂 '+(st.finale?'Cerrar la gran final':A.confirm==='fin'?'¿Mostrar la gran final? Tocá otra vez':'Gran final')+'</button><button class="btn sm ghost" id="elf">🧝 Elfos de la villa</button><button class="btn sm ghost" id="copyl">Copiar link de votación</button><button class="btn sm ghost" id="logout">Salir</button></div></div>';
   st.cats.forEach((c,i)=>{
     const live=st.current===c.id&&c.status!=='pending';
     h+='<div class="ac'+(live?' live':'')+'"><div class="a-row"><h3 style="flex:1">'+(i+1)+'. '+esc(c.name)+'</h3><span class="st '+c.status+'">'+LBL[c.status]+'</span></div><div style="color:var(--mut);font-size:14px;margin-top:4px">'+esc(c.descr)+'</div>'+(c.tie1?'<div style="color:var(--gold);font-size:14px;margin-top:8px">⚠ Hay empate en el 1º lugar. Podés hacer una votación de desempate en vivo.</div>':'');
@@ -536,6 +540,7 @@ function renderAdmin(){
   $('#carb').onclick=()=>act('a_coal',{p_on:st.coal===false,p_ev:P_EV},st.coal===false?'El último recibirá carbón':'Sin carbón: el último conserva su regalo');
   $('#chis').onclick=openJokes;
   $('#fin').onclick=()=>{if(st.finale)act('a_finale',{p_on:false,p_ev:P_EV},'Gran final cerrada');else if(A.confirm==='fin')act('a_finale',{p_on:true,p_ev:P_EV},'¡Que llegue el tren!');else{A.confirm='fin';A.key='';renderAdmin();}};
+  $('#elf').onclick=openElves;
   $('#showqr').onclick=()=>openQr(st.code,st.title);
   $('#logout').onclick=logout;
   $('#addc').onclick=()=>openEdit(null);
@@ -552,6 +557,23 @@ function renderAdmin(){
   });
 }
 const MOM=[['roba','Cuando se roba la copa'],['devuelve','Cuando estornuda y la devuelve'],['ultimo','Cuando le deja carbón al último']],JMAX=100;
+/* Elfa o elfo de cada participante, para la villa de la gran final */
+async function openElves(){
+  if(A.edit)return;
+  let ppl,sx;try{[ppl,sx]=await Promise.all([rpc('p_people',{p_ev:P_EV}),rpc('p_elves',{p_ev:P_EV})]);}catch(e){toast(e.message);return;}
+  if(A.edit)return;
+  ppl=ppl.filter(n=>!PAIR.test(n)&&!NOBODY.test(n));sx=Object.assign({},sx);
+  const close=modal('<h2 style="font-size:32px" class="gold">Elfos de la villa</h2><p style="color:var(--mut)">En la gran final cada participante sale en su casita. Marcá si es elfa o elfo.</p><div class="elfs"></div><div class="err" id="ee"></div><div class="a-row" style="margin-top:10px"><button class="btn" id="gs">Guardar</button><button class="btn ghost" id="gc">Cancelar</button></div>');
+  const box=$('.elfs');if(!ppl.length)box.textContent='Todavía no hay nominados.';
+  ppl.forEach((n,i)=>{
+    const d=document.createElement('div');box.appendChild(d);
+    const paint=()=>{d.innerHTML=Final.elf(sx[n],i)+'<span>'+esc(n)+'</span>'+[['a','Elfa'],['o','Elfo']].map(([k,t])=>'<button class="btn sm ghost" data-k="'+k+'" aria-pressed="'+(sx[n]===k)+'">'+t+'</button>').join('');
+      d.querySelectorAll('button').forEach(b=>b.onclick=()=>{if(sx[n]===b.dataset.k)delete sx[n];else sx[n]=b.dataset.k;paint();});};
+    paint();
+  });
+  $('#gc').onclick=close;
+  $('#gs').onclick=async()=>{try{await rpc('a_elves',{p_pin:A.pin,p_elves:sx,p_ev:P_EV});close();toast('Elfos guardados');}catch(e){$('#ee').textContent=e.message;}};
+}
 async function openJokes(){
   if(A.edit)return;
   let cur;try{cur=await rpc('p_jokes',{p_ev:P_EV});}catch(e){toast(e.message);return;}
