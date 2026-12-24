@@ -65,6 +65,7 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--gold);outline-of
 .vit h3{font-family:'Bebas Neue';font-weight:400;font-size:32px;line-height:1;color:var(--gold);text-align:center;margin:0}
 .vit>p{text-align:center;margin:8px 0 0;color:var(--mut);line-height:1.4}.vit .tot{font-size:18px;font-weight:700;color:var(--text)}
 .vit .gr{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 8px;margin-top:14px}.vit .gr div{text-align:center;font-size:11.5px;line-height:1.2;overflow-wrap:anywhere;border-bottom:3px solid #8a5a34;padding-bottom:7px}.vit .gr svg{height:74px;display:block;margin:0 auto 5px}
+.mio{display:flex;align-items:center;gap:18px;margin:44px 0 12px}.mio .velf{height:150px;width:104px;flex:none}.mio>div{flex:1;display:flex;flex-direction:column;gap:9px}.mio .btn[aria-pressed=true]{background:var(--gold);color:#2b1a00;border-color:var(--gold)}
 .elfs{display:flex;flex-direction:column;gap:8px;margin:14px 0}.elfs>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--line)}.elfs .velf{height:58px;width:44px;flex:none}.elfs span{flex:1 1 120px;font-weight:700;line-height:1.15}.elfs .btn[aria-pressed=true]{background:var(--gold);color:#2b1a00;border-color:var(--gold)}
 .rk span{flex:1;font-weight:600}.rk i{font-style:normal;color:var(--mut);font-size:14px}
 
@@ -167,7 +168,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 6px;letter-spa
 <script>
 const SB_URL='https://xfyfyemujjstoexybsup.supabase.co';
 const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhmeWZ5ZW11ampzdG9leHlic3VwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3NDU4OTgsImV4cCI6MjExMzMyMTg5OH0.4Ca3gtEiFvZjJjyLxZyOZ7oaghkVKNAcLPlU3pv1Rvw';
-const ERR={votacion_abierta:'Hay una votación abierta: cerrala primero.',sin_resultados:'Todavía no hay categorías con todos los resultados revelados.',lleno:'La votación está llena.',numero_invalido:'Poné un número de 4 a 15 dígitos.',votacion_cerrada:'La votación ya cerró.',nominado_invalido:'Ese nominado ya no está.',pin_incorrecto:'PIN incorrecto.',faltan_nominados:'Faltan nominados: poné al menos 2.',nombre_vacio:'Poné un nombre para la categoría.',demasiadas_categorias:'Ya hay demasiadas categorías.',categoria_no_existe:'Esa categoría ya no existe.',premiacion_no_existe:'Esta premiación no existe.',titulo_vacio:'Poné un nombre para la premiación.',demasiadas_premiaciones:'Ya hay demasiadas premiaciones.'};
+const ERR={persona_ocupada:'Otro teléfono ya puso la foto de esa persona. Pedile al anfitrión que la quite para poder cambiarla.',imagen_invalida:'No pude usar esa foto. Probá con otra.',nombre_invalido:'Esa persona ya no está en la lista.',votacion_abierta:'Hay una votación abierta: cerrala primero.',sin_resultados:'Todavía no hay categorías con todos los resultados revelados.',lleno:'La votación está llena.',numero_invalido:'Poné un número de 4 a 15 dígitos.',votacion_cerrada:'La votación ya cerró.',nominado_invalido:'Ese nominado ya no está.',pin_incorrecto:'PIN incorrecto.',faltan_nominados:'Faltan nominados: poné al menos 2.',nombre_vacio:'Poné un nombre para la categoría.',demasiadas_categorias:'Ya hay demasiadas categorías.',categoria_no_existe:'Esa categoría ya no existe.',premiacion_no_existe:'Esta premiación no existe.',titulo_vacio:'Poné un nombre para la premiación.',demasiadas_premiaciones:'Ya hay demasiadas premiaciones.'};
 async function rpc(fn,args){
   let r;
   try{r=await fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(args||{})});}
@@ -236,35 +237,49 @@ function holdBox(a,b){
 }
 async function pollVoter(){
   if(V.busy||(!V.num&&V.state&&V.ppl))return;
-  try{if(!V.num&&!V.ppl)V.ppl=await rpc('p_people',{p_ev:P_EV});const s=await rpc('p_state',{p_ev:P_EV});if(!V.busy){const o=V.state;holdResults(o,s);holdBox(o,s);await loadPrizes(o,s);V.state=s;V.err='';document.title=s.title;}}
+  try{if(!V.num&&!V.ppl)await loadWho();const s=await rpc('p_state',{p_ev:P_EV});if(!V.busy){const o=V.state;holdResults(o,s);holdBox(o,s);await loadPrizes(o,s);V.state=s;V.err='';document.title=s.title;}}
   catch(e){V.err=e.message;if(gone(e)){clearInterval(timer);V.key='gone';$('#v').innerHTML=vHead()+goneHtml();return;}}
   renderVoter();
 }
 addEventListener('visibilitychange',()=>{if(!document.hidden&&V.num&&!$('#v').classList.contains('hide'))pollVoter();});
 function vHead(t){return '<div class="brand"><small>En vivo</small><h1 class="gold">'+esc(t||'Premios')+'</h1></div>';}
-/* Paso 1: quién sos. Paso 2 (solo si hay parejas nominadas): si también sos parte de alguna. */
+/* Paso 1: quién sos. Paso 2: tu elfo (foto opcional, elfa o elfo) y si también sos parte de una pareja. */
+async function loadWho(){const [p,x]=await Promise.all([rpc('p_people',{p_ev:P_EV}),rpc('p_elves',{p_ev:P_EV}).catch(()=>({}))]);V.sx=x||{};V.ppl=p;}
+const mineOf=(n,p)=>{const m=(who().elfo||{})[n]||{};return {n,p,elf:m.elf||(V.sx||{})[n]||'',foto:m.foto||''};};
+/* Sube la foto y elfa/elfo con una clave propia de este teléfono, sin mandar el número de votar. Si falla, igual se entra a votar. */
+async function saveElf(sl){
+  const w=who();w.elfo=w.elfo||{};const m=w.elfo[sl.n]||{key:Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')};
+  if(!sl.nueva&&(sl.elf||'')===(m.elf||(V.sx||{})[sl.n]||''))return;
+  try{await rpc('p_set_me',{p_name:sl.n,p_key:m.key,p_elf:sl.elf||null,p_data:sl.nueva?sl.foto:null,p_ev:P_EV});m.elf=sl.elf;m.foto=sl.foto;w.elfo[sl.n]=m;store.set(WHO_KEY,JSON.stringify(w));toast('¡Tu elfo quedó listo!');}
+  catch(e){toast(e.message);}
+}
 function renderWho(root){
   const ppl=V.ppl||[],solo=ppl.filter(n=>!PAIR.test(n)&&!NOBODY.test(n)),pairs=ppl.filter(n=>PAIR.test(n)),sel=V.sel;
   const k='who'+JSON.stringify([ppl,sel,V.state.title]);if(V.key===k)return;V.key=k;
   const nom=(n,i,on)=>'<button class="nom'+(on?' sel':'')+'" data-i="'+i+'"><span>'+esc(n)+'</span>'+(sel?'<span class="tick">✔</span>':'')+'</button>';
   let h=vHead(V.state.title)+'<div class="card">';
   if(!sel)h+='<h2 style="font-size:38px" class="gold">¿Quién eres?</h2><p>Elige la persona a la que representas. Aquí te va a llegar tu premio cuando salgan los resultados.</p><div class="who">'+solo.map((n,i)=>nom(n,i)).join('')+'</div><button class="btn ghost" id="guest" style="width:100%;margin-top:10px">No estoy en la lista, solo vengo a votar</button>';
-  else h+='<h2 style="font-size:38px" class="gold">Hola, '+esc(sel.n)+'</h2>'+(pairs.length?'<p>¿También eres parte de alguna de estas parejas? Márcala para recibir ese premio. Si no, solo toca Entrar.</p><div class="who" style="grid-template-columns:1fr">'+pairs.map((n,i)=>nom(n,i,sel.p.includes(n))).join('')+'</div>':'<p>Aquí te va a llegar tu premio.</p>')+'<div class="a-row" style="margin-top:12px"><button class="btn" id="go" style="flex:1">Entrar</button><button class="btn ghost" id="back">No soy yo</button></div>';
-  h+='<div class="err" id="e"></div><p class="note"><b style="color:var(--text)">Tu voto es anónimo:</b> tu nombre se queda en este teléfono y el panel nunca muestra quién votó por quién.</p></div>';
-  root.innerHTML=h;scrollTo(0,0);
-  const enter=async me=>{
+  else h+='<h2 style="font-size:38px" class="gold">Hola, '+esc(sel.n)+'</h2>'+'<p>Este es tu elfo para la gran final. ¡Ponle tu cara!</p><div class="mio">'+Final.elf(sel.elf,Math.max(0,solo.indexOf(sel.n)),sel.foto)+'<div><button class="btn sm" id="selfie">📷 '+(sel.foto?'Tomar otra':'Tomarme la foto')+'</button><button class="btn sm ghost" id="gal">Elegir de mis fotos</button><div class="a-row">'+[['a','Elfa'],['o','Elfo']].map(([k,t])=>'<button class="btn sm ghost" data-k="'+k+'" aria-pressed="'+(sel.elf===k)+'">'+t+'</button>').join('')+'</div></div></div><p style="font-size:13.5px">La foto es opcional. Se guarda con tu nombre y sale en la pantalla.</p>'+(pairs.length?'<p>¿También eres parte de alguna de estas parejas? Márcala para recibir ese premio.</p><div class="who" style="grid-template-columns:1fr">'+pairs.map((n,i)=>nom(n,i,sel.p.includes(n))).join('')+'</div>':'')+'<div class="a-row" style="margin-top:12px"><button class="btn" id="go" style="flex:1">'+(V.me?'Guardar':'Entrar')+'</button><button class="btn ghost" id="back">No soy yo</button></div>';
+  h+='<div class="err" id="e"></div><p class="note"><b style="color:var(--text)">Tu voto es anónimo:</b> tu voto nunca se guarda con tu nombre ni con tu foto.</p></div>';
+  root.innerHTML=h;const paso=sel?sel.n:'';if(V.paso!==paso){V.paso=paso;scrollTo(0,0);}
+  const enter=async sl=>{
+    const me={n:sl.n,p:sl.p};
     root.querySelectorAll('button').forEach(b=>b.disabled=true);
     const w=who();w.nums=w.nums||{};const num=w.nums[me.n]||newNum();
-    try{await rpc('p_join',{p_num:num,p_ev:P_EV});w.nums[me.n]=num;w.me=me;store.set(WHO_KEY,JSON.stringify(w));V.me=me;V.num=num;V.sel=null;V.key='';V.state=null;renderVoter();every(pollVoter,2000);}
+    try{await rpc('p_join',{p_num:num,p_ev:P_EV});w.nums[me.n]=num;w.me=me;store.set(WHO_KEY,JSON.stringify(w));if(me.n)await saveElf(sl);V.me=me;V.num=num;V.sel=null;V.key='';V.state=null;renderVoter();every(pollVoter,2000);}
     catch(e){$('#e').textContent=e.message;root.querySelectorAll('button').forEach(b=>b.disabled=false);}
   };
   root.querySelectorAll('.nom').forEach(b=>b.onclick=()=>{
-    if(!sel)V.sel={n:solo[+b.dataset.i],p:[]};
-    else{const n=pairs[+b.dataset.i];V.sel={n:sel.n,p:sel.p.includes(n)?sel.p.filter(x=>x!==n):sel.p.concat(n)};}
+    if(!sel)V.sel=mineOf(solo[+b.dataset.i],[]);
+    else{const n=pairs[+b.dataset.i];V.sel={...sel,p:sel.p.includes(n)?sel.p.filter(x=>x!==n):sel.p.concat(n)};}
     renderVoter();
   });
   if(!sel)$('#guest').onclick=()=>enter({n:'',p:[]});
-  else{$('#go').onclick=()=>enter(sel);$('#back').onclick=()=>{V.sel=null;renderVoter();};}
+  else{
+    const pick=cam=>{const f=document.createElement('input');f.type='file';f.accept='image/*';if(cam)f.setAttribute('capture','user');f.onchange=()=>f.files[0]&&cropFace(f.files[0],sel.n,async d=>{V.sel={...V.sel,foto:d,nueva:true};renderVoter();});f.click();};
+    $('#selfie').onclick=()=>pick(true);$('#gal').onclick=()=>pick(false);
+    root.querySelectorAll('.mio [data-k]').forEach(b=>b.onclick=()=>{V.sel={...sel,elf:b.dataset.k};renderVoter();});
+    $('#go').onclick=()=>enter(sel);$('#back').onclick=()=>{V.sel=null;renderVoter();};}
 }
 /* El premio de este teléfono en la categoría que se acaba de revelar */
 const medal=r=>{const [a,b,d]=[,['#ffcf5c','#e0a22e','#7a4d00'],['#e6edf3','#a3b4c3','#45535f'],['#e8a56b','#b06a35','#5a2f10']][r];return '<svg viewBox="0 0 120 170"><path d="M28 0h26l14 66-22 10Z" fill="#d3203c"/><path d="M92 0H66L52 66l22 10Z" fill="#2f9a63"/><circle cx="60" cy="114" r="52" fill="'+b+'"/><circle cx="60" cy="114" r="43" fill="'+a+'"/><circle cx="60" cy="114" r="36" fill="none" stroke="'+b+'" stroke-width="3" stroke-dasharray="4 5"/><text x="60" y="137" text-anchor="middle" font-family="Bebas Neue,sans-serif" font-size="66" fill="'+d+'">'+r+'</text></svg>';};
@@ -337,9 +352,10 @@ function renderVoter(){
   }
   if(st.finale?Date.now()>=(V.hold||0):!c||c.status!=='voting')h+=cabinet(st);
   if(V.err)h+='<div class="err" style="text-align:center">'+esc(V.err)+'</div>';
-  h+='<p class="note" style="margin-top:26px"><a href="#" id="out" style="color:var(--mut)">'+(V.me.n?'Eres '+esc(V.me.n)+' · ':'')+'Cambiar de persona</a></p>';
+  h+='<p class="note" style="margin-top:26px">'+(V.me.n?'<a href="#" id="mielfo" style="color:var(--gold)">📷 Mi elfo</a><br><br>':'')+'<a href="#" id="out" style="color:var(--mut)">'+(V.me.n?'Eres '+esc(V.me.n)+' · ':'')+'Cambiar de persona</a></p>';
   root.innerHTML=h;if(prize)cheer(c);
   root.querySelectorAll('.nom').forEach(b=>b.onclick=()=>castVote(+b.dataset.id));
+  const me=$('#mielfo');if(me)me.onclick=async e=>{e.preventDefault();try{await loadWho();}catch(x){toast(x.message);return;}V.sel=mineOf(V.me.n,V.me.p||[]);V.num=null;V.key='';renderVoter();};
   const o=$('#out');if(o)o.onclick=e=>{e.preventDefault();const w=who();w.me=null;store.set(WHO_KEY,JSON.stringify(w));V.me=null;V.ppl=null;V.sel=null;try{Object.keys(localStorage).filter(k=>k.indexOf(VOTE_PRE)===0).forEach(k=>localStorage.removeItem(k));}catch(_){}V.num=null;V.state=null;V.picked=null;V.msg='';V.key='';renderVoter();pollVoter();};
 }
 async function castVote(id){
@@ -585,8 +601,8 @@ async function openElves(){
   if(A.edit)return;
   let ppl,sx,fc;try{[ppl,sx,fc]=await Promise.all([rpc('p_people',{p_ev:P_EV}),rpc('p_elves',{p_ev:P_EV}),rpc('p_faces',{p_ev:P_EV})]);}catch(e){toast(e.message);return;}
   if(A.edit)return;
-  ppl=ppl.filter(n=>!PAIR.test(n)&&!NOBODY.test(n));sx=Object.assign({},sx);
-  const close=modal('<h2 style="font-size:32px" class="gold">Elfos de la villa</h2><p style="color:var(--mut)">En la gran final cada participante sale en su casita. Marcá si es elfa o elfo y, si querés, ponele su foto en la cara. Las fotos se guardan al instante; elfa o elfo, con Guardar.</p><div class="elfs"></div><div class="err" id="ee"></div><div class="a-row" style="margin-top:10px"><button class="btn" id="gs">Guardar</button><button class="btn ghost" id="gc">Cerrar</button><button class="btn sm ghost" id="gx">Borrar todas las fotos</button></div>');
+  ppl=ppl.filter(n=>!PAIR.test(n)&&!NOBODY.test(n));sx=Object.assign({},sx);const tocado=new Set();
+  const close=modal('<h2 style="font-size:32px" class="gold">Elfos de la villa</h2><p style="color:var(--mut)">En la gran final cada participante sale en su casita. Cada quien pone su foto y elige elfa o elfo en su teléfono; aquí podés completar o corregir. Las fotos se guardan al instante; elfa o elfo, con Guardar.</p><div class="elfs"></div><div class="err" id="ee"></div><div class="a-row" style="margin-top:10px"><button class="btn" id="gs">Guardar</button><button class="btn ghost" id="gc">Cerrar</button><button class="btn sm ghost" id="gx">Borrar todas las fotos</button></div>');
   const box=$('.elfs');if(!ppl.length)box.textContent='Todavía no hay nominados.';
   ppl.forEach((n,i)=>{
     const d=document.createElement('div');box.appendChild(d);
@@ -594,12 +610,12 @@ async function openElves(){
       const save=async v=>{await rpc('a_set_img',{p_pin:A.pin,p_kind:'person',p_ref:n,p_data:v,p_ev:P_EV});if(v)fc[n]=v;else delete fc[n];paint();};
       d.querySelector('[data-f]').onclick=()=>{const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>f.files[0]&&cropFace(f.files[0],n,save);f.click();};
       const q=d.querySelector('[data-q]');if(q)q.onclick=()=>save(null).catch(e=>toast(e.message));
-      d.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{if(sx[n]===b.dataset.k)delete sx[n];else sx[n]=b.dataset.k;paint();});};
+      d.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{tocado.add(n);if(sx[n]===b.dataset.k)delete sx[n];else sx[n]=b.dataset.k;paint();});};
     paint();
   });
   $('#gc').onclick=close;
   let sure=false;$('#gx').onclick=async()=>{if(!sure){sure=true;$('#gx').textContent='¿Seguro? Tocá otra vez';return;}try{await rpc('a_clear_faces',{p_pin:A.pin,p_ev:P_EV});close();toast('Fotos borradas');}catch(e){$('#ee').textContent=e.message;}};
-  $('#gs').onclick=async()=>{try{await rpc('a_elves',{p_pin:A.pin,p_elves:sx,p_ev:P_EV});close();toast('Elfos guardados');}catch(e){$('#ee').textContent=e.message;}};
+  $('#gs').onclick=async()=>{try{const now=Object.assign({},await rpc('p_elves',{p_ev:P_EV}));tocado.forEach(n=>{if(sx[n])now[n]=sx[n];else delete now[n];});await rpc('a_elves',{p_pin:A.pin,p_elves:now,p_ev:P_EV});close();toast('Elfos guardados');}catch(e){$('#ee').textContent=e.message;}};
 }
 async function openJokes(){
   if(A.edit)return;
