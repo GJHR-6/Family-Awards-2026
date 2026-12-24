@@ -206,9 +206,18 @@ function holdResults(a,b){
   const was=p&&p.id===c.id&&p.status==='revealed'?p.reveal:0;
   if(was<c.top)V.hold=Date.now()+1500+Podio.total(was,c.top);
 }
+/* También espera a que la caja de regalo muestre la categoría. Si el teléfono estaba dormido, entra directo. */
+const BOX_MS=5000;
+function holdBox(a,b){
+  const c=b.cur,p=a&&a.cur,awake=Date.now()-(V.last||0)<6000;V.last=Date.now();
+  if(!c||c.status!=='voting'){V.box=0;return;}
+  if(!a||(p&&p.id===c.id&&p.status==='voting'))return;
+  V.box=awake?Date.now()+BOX_MS:0;
+  if(V.box)setTimeout(()=>{if(V.num&&V.state)renderVoter();},BOX_MS+30);
+}
 async function pollVoter(){
   if(V.busy||(!V.num&&V.state))return;
-  try{const s=await rpc('p_state',{p_ev:P_EV});if(!V.busy){holdResults(V.state,s);V.state=s;V.err='';document.title=s.title;}}
+  try{const s=await rpc('p_state',{p_ev:P_EV});if(!V.busy){holdResults(V.state,s);holdBox(V.state,s);V.state=s;V.err='';document.title=s.title;}}
   catch(e){V.err=e.message;if(gone(e)){clearInterval(timer);V.key='gone';$('#v').innerHTML=vHead()+goneHtml();return;}}
   renderVoter();
 }
@@ -233,11 +242,13 @@ function renderVoter(){
   const st=V.state;
   const c=st.cur;
   const mine=c?myPick(c):null;
-  const sig=JSON.stringify([st.title,c&&[c.id,c.status,mine,c.reveal,c.results,c.nominees],V.picked,V.msg,V.err,Date.now()<(V.hold||0)]);
+  const sig=JSON.stringify([st.title,c&&[c.id,c.status,mine,c.reveal,c.results,c.nominees],V.picked,V.msg,V.err,Date.now()<(V.hold||0),Date.now()<(V.box||0)]);
   if(sig===V.key)return;V.key=sig;
   let h=vHead(st.title);
   if(!c||c.status==='pending'){
     h+='<div class="card wait"><h2>Esperando la siguiente nominación</h2><p style="margin:16px 0"><span class="pulse"></span><span class="pulse"></span><span class="pulse"></span></p><p>Mirá la pantalla. Cuando abran la votación, aparece aquí.</p></div>';
+  }else if(c.status==='voting'&&Date.now()<(V.box||0)){
+    h+='<div class="card wait"><div style="font-size:64px;line-height:1.2">🎁</div><h2>Mirá la pantalla</h2><p style="margin-top:12px">Se está abriendo la siguiente nominación…</p></div>';
   }else if(c.status==='voting'){
     const sel=V.picked!=null?V.picked:mine;
     h+='<h2 class="cat-h gold">'+esc(c.name)+'</h2><p class="cat-d">'+esc(c.descr)+'</p>';
