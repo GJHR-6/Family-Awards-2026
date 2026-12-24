@@ -38,7 +38,7 @@ function kit(cx,out){
     paquete:t=>{osc('sine',t,.7,1500,.05,{a:.05,to:620,vib:7});bell(t+.05,91,.04,.5);},
     fila:(t,r=5)=>{const m=[84,81,79,76,72][Math.min(4,Math.max(0,r-4))];osc('triangle',t,.3,N(m),.24);bell(t+.05,m+12,.07,.6);},
     regalo:t=>[79,83,86,91].forEach((m,i)=>bell(t+i*.07,m,.1,.5)),
-    saltos:t=>[0,.5].forEach((x,i)=>{osc('sine',t+x,.26,150+i*22,.36,{to:430+i*40,vib:19});thump(t+x+.3,.24);}),
+    saltos:t=>[0,.6,1.2].forEach((x,i)=>{osc('sine',t+x,.26,150+i*22,.36,{to:430+i*40,vib:19});thump(t+x+.3,.24);}),
     robo:t=>{osc('sine',t,.5,420,.2,{to:1700,vib:9});whoosh(t+.05,.5,.2);},
     carbon:t=>{whoosh(t,.55,.13);[.66,.75,.86].forEach((x,i)=>{thump(t+x,.36-i*.07);noise(t+x,.07,'bandpass',1500+i*350,.22,{q:3});});},
     risa:t=>[0,.17,.34,.51,.72,.96].forEach((x,i)=>voice(t+x,265-i*17,.14,680,1750,.3,210-i*13)),

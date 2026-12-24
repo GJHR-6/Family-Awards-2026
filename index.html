@@ -147,8 +147,8 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 6px;letter-spa
 <div id="a" class="hide"></div>
 
 <script src="navidad.js?v=5"></script>
-<script src="sonidos.js?v=5"></script>
-<script src="podio.js?v=5"></script>
+<script src="sonidos.js?v=6"></script>
+<script src="podio.js?v=6"></script>
 <script src="regalo.js?v=1"></script>
 <script>
 const SB_URL='https://xfyfyemujjstoexybsup.supabase.co';
@@ -204,7 +204,7 @@ function startVoter(){
 function holdResults(a,b){
   const c=b.cur,p=a&&a.cur;if(!a||!c||c.status!=='revealed'||c.reveal<c.top)return;
   const was=p&&p.id===c.id&&p.status==='revealed'?p.reveal:0;
-  if(was<c.top)V.hold=Date.now()+1500+Podio.total(was,c.top,b.heist!==false);
+  if(was<c.top)V.hold=Date.now()+1500+Podio.total(was,c.top,b.heist!==false,b.coal!==false);
 }
 /* También espera a que la caja de regalo muestre la categoría. Si el teléfono estaba dormido, entra directo. */
 const BOX_MS=5000;
@@ -260,7 +260,7 @@ function renderVoter(){
   }else{
     h+='<h2 class="cat-h gold">'+esc(c.name)+'</h2><p class="cat-d">Top '+c.top+'</p>';
     if(c.reveal<c.top||Date.now()<(V.hold||0))h+='<div class="card wait"><h2>Mirá la pantalla</h2><p style="margin-top:12px">Los resultados se revelan en vivo.</p></div>';
-    else c.results.slice().sort((a,b)=>a.rank-b.rank).forEach(r=>{h+='<div class="rk'+(r.rank===1?' w':'')+'"><b>'+(['','🥇','🥈','🥉'][r.rank]||r.rank)+'</b><span>'+esc(r.name)+(r.rank===c.top&&c.top>1?' · ⚫ carbón':r.rank>3?' 🍬':'')+(r.tie?' · empate':'')+'</span><i>'+r.votes+' voto'+(r.votes===1?'':'s')+'</i></div>';});
+    else c.results.slice().sort((a,b)=>a.rank-b.rank).forEach(r=>{h+='<div class="rk'+(r.rank===1?' w':'')+'"><b>'+(['','🥇','🥈','🥉'][r.rank]||r.rank)+'</b><span>'+esc(r.name)+(r.rank===c.top&&c.top>1&&st.coal!==false?' · ⚫ carbón':r.rank>3?' 🍬':'')+(r.tie?' · empate':'')+'</span><i>'+r.votes+' voto'+(r.votes===1?'':'s')+'</i></div>';});
   }
   if(V.err)h+='<div class="err" style="text-align:center">'+esc(V.err)+'</div>';
   h+='<p class="note" style="margin-top:26px"><a href="#" id="out" style="color:var(--mut)">Cambiar de número</a></p>';
@@ -288,11 +288,11 @@ function qr(el,size,text){el.innerHTML='';try{new QRCode(el,{text:text,width:siz
 const vcount=st=>'EN VIVO · '+st.voters+' conectado'+(st.voters===1?'':'s');
 function renderScreen(){
   const st=S.state;if(!st)return;const c=st.cur;
-  const sig=JSON.stringify([st.title,st.voters,st.cats,c,st.heist]);
+  const sig=JSON.stringify([st.title,st.voters,st.cats,c,st.heist,st.coal]);
   if(sig===S.key)return;const first=!S.key;S.key=sig;
   const now=c?c.id+c.status:'';if(S.was!==now){if(S.was!=null&&c&&c.status==='voting')Regalo.open(c.name);else Regalo.cancel();}S.was=now;
   const root=$('#s'),res=!!c&&c.status==='revealed';
-  if(res&&!Podio.stale(c)){$('#vc').textContent=vcount(st);Podio.update(c,false,st.heist!==false);return;} // no redibujar: cortaría la animación
+  if(res&&!Podio.stale(c)){$('#vc').textContent=vcount(st);Podio.update(c,false,st.heist!==false,st.coal!==false);return;} // no redibujar: cortaría la animación
   let h='<div class="s-top"><h1 class="gold">'+esc(st.title)+'</h1><div class="s-live"><span class="dot"></span> <span id="vc">'+vcount(st)+'</span></div></div><div class="s-main">';
   let qrWhere=null;
   if(!c||c.status==='pending'){
@@ -311,7 +311,7 @@ function renderScreen(){
   root.innerHTML=h;
   root.classList.toggle('lobby',qrWhere==='#qrbig');
   root.classList.toggle('res',res);
-  if(res){Podio.mount($('#stage'),c);Podio.update(c,first,st.heist!==false);}
+  if(res){Podio.mount($('#stage'),c);Podio.update(c,first,st.heist!==false,st.coal!==false);}
   if(qrWhere)qr($(qrWhere),qrWhere==='#qrbig'?Math.min(380,Math.round(innerHeight*.42)):110,linkOf(st.code));
   escalator();
 }
@@ -418,7 +418,7 @@ function renderAdmin(){
   const st=A.st;if(!st)return;
   const sig=JSON.stringify([st,A.confirm]);if(sig===A.key)return;
   const ae=document.activeElement;if(ae&&ae.id==='ttl'&&!A.force)return;A.key=sig;document.title='Panel · '+st.title;
-  let h='<div class="a-bar"><div class="a-row"><a class="btn sm ghost a-link" href="'+esc(HOME)+'">← Premiaciones</a><h1 class="gold" style="font-size:34px;flex:1">Panel</h1><span class="pill">'+st.voters+' conectados</span></div><div class="a-row" style="margin-top:8px"><input id="ttl" value="'+esc(st.title)+'" style="flex:1;min-width:160px"><button class="btn sm ghost" id="ttlb">Guardar título</button></div><div class="a-row" style="margin-top:8px"><a class="btn sm ghost" style="text-decoration:none" href="#pantalla" target="_blank">Abrir pantalla</a><button class="btn sm ghost" id="showqr">Ver QR</button><button class="btn sm ghost" id="robo" aria-pressed="'+(st.heist!==false)+'">😈 Robo de la copa: '+(st.heist!==false?'SÍ':'NO')+'</button><button class="btn sm ghost" id="copyl">Copiar link de votación</button><button class="btn sm ghost" id="logout">Salir</button></div></div>';
+  let h='<div class="a-bar"><div class="a-row"><a class="btn sm ghost a-link" href="'+esc(HOME)+'">← Premiaciones</a><h1 class="gold" style="font-size:34px;flex:1">Panel</h1><span class="pill">'+st.voters+' conectados</span></div><div class="a-row" style="margin-top:8px"><input id="ttl" value="'+esc(st.title)+'" style="flex:1;min-width:160px"><button class="btn sm ghost" id="ttlb">Guardar título</button></div><div class="a-row" style="margin-top:8px"><a class="btn sm ghost" style="text-decoration:none" href="#pantalla" target="_blank">Abrir pantalla</a><button class="btn sm ghost" id="showqr">Ver QR</button><button class="btn sm ghost" id="robo" aria-pressed="'+(st.heist!==false)+'">😈 Robo de la copa: '+(st.heist!==false?'SÍ':'NO')+'</button><button class="btn sm ghost" id="carb" aria-pressed="'+(st.coal!==false)+'">⚫ Carbón al último: '+(st.coal!==false?'SÍ':'NO')+'</button><button class="btn sm ghost" id="copyl">Copiar link de votación</button><button class="btn sm ghost" id="logout">Salir</button></div></div>';
   st.cats.forEach((c,i)=>{
     const live=st.current===c.id&&c.status!=='pending';
     h+='<div class="ac'+(live?' live':'')+'"><div class="a-row"><h3 style="flex:1">'+(i+1)+'. '+esc(c.name)+'</h3><span class="st '+c.status+'">'+LBL[c.status]+'</span></div><div style="color:var(--mut);font-size:14px;margin-top:4px">'+esc(c.descr)+'</div>'+(c.tie1?'<div style="color:var(--gold);font-size:14px;margin-top:8px">⚠ Hay empate en el 1º lugar. Podés hacer una votación de desempate en vivo.</div>':'');
@@ -441,6 +441,7 @@ function renderAdmin(){
   $('#ttlb').onclick=()=>act('a_title',{p_title:$('#ttl').value,p_ev:P_EV},'Título guardado');
   $('#copyl').onclick=()=>copyLink(linkOf(st.code));
   $('#robo').onclick=()=>act('a_heist',{p_on:st.heist===false,p_ev:P_EV},st.heist===false?'Don Carbón se robará la copa':'Sin robo de la copa');
+  $('#carb').onclick=()=>act('a_coal',{p_on:st.coal===false,p_ev:P_EV},st.coal===false?'El último recibirá carbón':'Sin carbón: el último conserva su regalo');
   $('#showqr').onclick=()=>openQr(st.code,st.title);
   $('#logout').onclick=logout;
   $('#addc').onclick=()=>openEdit(null);

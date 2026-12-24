@@ -26,20 +26,20 @@ const css=`
 @keyframes prays{to{transform:rotate(1turn)}}
 .plist{padding-right:0}
 .plist .row{min-height:6.4vh;margin:0 0 .9vh;padding:.3vh 1.2vw;gap:1vw;min-width:0;position:relative}
-.plist .row .n{font-size:min(2.8vw,4.8vh);line-height:1;width:1.1em}.plist .row .nm{font-size:min(1.7vw,3.3vh);line-height:1.1;min-width:0;overflow-wrap:anywhere}.plist .row .vt{font-size:min(1.15vw,2.4vh);white-space:nowrap}
-.lastw{display:flex;align-items:flex-end;gap:.5vw}.lastw .row{flex:1}
+.plist .row .n{font-size:min(2.8vw,4.8vh);line-height:1;width:1.1em}.plist .row .nm{font-size:calc(min(1.7vw,3.3vh)*var(--k,1));line-height:1.1;min-width:0}.plist .row .vt{font-size:min(1.15vw,2.4vh);white-space:nowrap}
+.lastw{position:relative;transition:margin-top .6s}.lastw .row{transition:padding-right .6s}.lastw.con{margin-top:4.4vh}.lastw.con .row{padding-right:calc(13vh - 2vw)}
 .cast{position:absolute;bottom:0;z-index:3;visibility:hidden;pointer-events:none}
 .cast.on{visibility:visible}.cast svg{display:block;height:100%;overflow:visible}
 .c-elf{right:-5vw;height:15vh;display:flex}.c-elf>div{height:100%}.c-elf>div+div{margin-left:-1.4vh}
 .c-deer{left:-6.6vw;height:20vh}
 .c-santa{left:50%;height:15.5vh;margin-left:-7.75vh;width:15.5vh}
-.c-gob{position:relative;height:13vh;flex:none}
-.pc>.c-gob{position:absolute;height:15vh}.p3>.c-gob{right:-13vw}.p2>.c-gob{left:-15vw}
+.c-gob{position:absolute;right:-3vw;height:13vh}
+.pc>.c-gob{height:15vh}.p3>.c-gob{right:-13vw}.p2>.c-gob{right:auto;left:-15vw}
 .carry{position:absolute;height:7vh;left:50%;top:-6vh;margin-left:-3.5vh;width:7vh}
 .c-deer .carry{left:auto;right:-2vh;top:1vh}.c-santa .carry{left:10.5vh;top:0;margin:0}
 .loot,.coal{display:inline-block;height:3.6vh;vertical-align:middle;margin-left:.5vw}.loot svg,.coal svg{height:100%;display:block;overflow:visible}
-.plist .loot,.plist .coal{position:absolute;right:1.4vw;bottom:calc(100% - .5vh);margin:0}
-.plist .coal{height:6.4vh;right:.4vw;bottom:calc(100% - .7vh)}
+.plist .loot{height:4.4vh;flex:none;margin:0}
+.plist .coal{position:absolute;height:6.4vh;margin:0;right:calc(13vh - 2vw);bottom:calc(100% - .9vh)}
 .pc>.pcoal{position:absolute;z-index:4;bottom:.4vh;height:7vh;margin:0}.p3>.pcoal{left:-1vw}.p2>.pcoal{right:-.4vw}
 .c-heist{left:calc(50% + 9vh);bottom:41vh;height:16vh}
 .c-heist::before{content:'';position:absolute;left:50%;bottom:88%;width:.7vh;height:100vh;margin-left:-.35vh;background:repeating-linear-gradient(-35deg,#c9a26b 0 6px,#8d6a3c 6px 12px);border-radius:4px}
@@ -47,6 +47,7 @@ const css=`
 .say{position:absolute;z-index:6;width:max-content;max-width:min(30vw,54vh);background:#fffaf0;color:#1c1526;border:3px solid #6d5791;border-radius:20px;padding:1.3vh 1.3vw;font-weight:800;font-size:min(1.6vw,3.2vh);line-height:1.2;text-align:left;box-shadow:0 10px 30px rgba(0,0,0,.45)}
 .say::after{content:'';position:absolute;width:18px;height:18px;background:#fffaf0;border:solid #6d5791;border-width:0 3px 3px 0;transform:rotate(45deg);bottom:-11px;left:var(--t,34px)}
 .c-heist .say{left:55%;bottom:96%}.c-gob .say{right:0;bottom:104%}.c-gob .say::after{left:auto;right:42px}
+.plist .c-gob .say{right:1.8vw}.plist .c-gob .say::after{right:2.4vh}
 .p2>.c-gob .say{right:auto;left:0}.p2>.c-gob .say::after{right:auto;left:42px}
 .treat{height:4.4vh;flex:none}.treat svg{height:100%;display:block;overflow:visible}html:not(.navidad) .treat{display:none}
 html:has(#s.res) .xmoon{opacity:.22;box-shadow:none}
@@ -60,7 +61,7 @@ html:not(.navidad) .cast,html:not(.navidad) .loot,html:not(.navidad) .coal{displ
 .laugh>svg{animation:plgh .16s linear infinite alternate;transform-origin:50% 100%}@keyframes plgh{from{transform:rotate(-1.5deg) scaleY(1)}to{transform:rotate(1.5deg) scaleY(.965)}}
 .wv{transform-origin:78px 74px;animation:pwv .4s ease-in-out infinite alternate}@keyframes pwv{from{transform:rotate(-10deg)}to{transform:rotate(16deg)}}
 .lt{animation:plt 1s steps(1) infinite}@keyframes plt{50%{opacity:.25}}
-@media (max-width:900px){.stage,.stage.solo{grid-template-columns:1fr;gap:3vh;padding:0 8vw}.pname,.p1 .pname{font-size:16px}.plist .row .nm{font-size:18px}.plist .row .vt{font-size:14px}}
+@media (max-width:900px){.stage,.stage.solo{grid-template-columns:1fr;gap:3vh;padding:0 8vw}.pname,.p1 .pname{font-size:16px}.plist .row .nm{font-size:calc(18px*var(--k,1))}.plist .row .vt{font-size:14px}}
 `;
 const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
 
@@ -99,7 +100,7 @@ const xm=()=>document.documentElement.classList.contains('navidad');
 const snd=(n,a)=>{try{if(window.Sonido)Sonido.play(n,a);}catch(e){}};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const anim=(el,k,o)=>el.animate(k,Object.assign({fill:'backwards',easing:'ease-out'},o));
-const ms=(r,top,robo=true)=>{if(!xm())return r<4?1500:900;return r===1?6400+(top>1?(robo?8400:3400):0):r<4?4200:900;}; // al final entra Don Carbón
+const ms=(r,top,robo=true,carbon=true)=>{if(!xm())return r<4?1500:900;return r===1?6400+(top>1?(robo?12600:0)+(carbon?7600:0):0):r<4?4200:900;}; // al final entra Don Carbón
 const votes=v=>v+' voto'+(v===1?'':'s');
 let S=null;
 function mount(box,c){
@@ -128,11 +129,21 @@ function toss(node,from,dur){ // node ya está en su sitio final; llega volando 
 const slam=n=>anim(n,[{opacity:0,transform:'scale(2.4)'},{opacity:1,transform:'scale(.92)',offset:.7},{transform:'none'}],{duration:520});
 function pop(e,n){if(!window.confetti)return;const b=e.getBoundingClientRect();confetti({particleCount:n,spread:80,startVelocity:32,origin:{x:(b.left+b.width/2)/innerWidth,y:b.top/innerHeight},colors:['#ffcf5c','#e0344f','#2fb36d','#fff']});}
 // regalito de consolación; el del último es el que Don Carbón se lleva
-function giveLoot(r){const e=el(r),l=document.createElement('span');l.className='loot';l.innerHTML=gift;e.querySelector(r<4?'.pname':'.nm').appendChild(l);return l;}
+function giveLoot(r){const e=el(r),l=document.createElement('span');l.className='loot';l.innerHTML=gift;if(r<4)e.querySelector('.pname').appendChild(l);else e.querySelector('.vt').before(l);return l;}
 function giveTreat(r){const e=el(r),t=document.createElement('span');t.className='treat';t.innerHTML=TREAT[r%4];e.querySelector('.vt').before(t);return t;}
-const consol=r=>{if(!xm()||(r<4&&r!==S.top)||r===1)return;const x=r===S.top?giveLoot(r):giveTreat(r);return x;};
+const consol=r=>{let x;if(xm()&&r!==1&&(r>3||(r===S.top&&S.carbon)))x=r===S.top?giveLoot(r):giveTreat(r);if(r>3)fit(r);return x;};
+// achica el nombre hasta que quepa en dos líneas sin partir palabras; el último, contando el lugar que ocupará Don Carbón
+function fit(r){
+  const e=el(r),nm=e.querySelector('.nm'),w=e.parentNode;let k=1;
+  const bad=()=>nm.scrollWidth>nm.clientWidth+1||nm.offsetHeight>parseFloat(getComputedStyle(nm).fontSize)*2.7;
+  const go=()=>{while(bad()&&k>.5){k-=.05;nm.style.setProperty('--k',k);}};
+  go();
+  if(r===S.top&&S.carbon&&xm()){const l=e.querySelector('.loot');e.style.transition='none';w.classList.add('con');if(l)l.style.display='none';go();w.classList.remove('con');if(l)l.style.display='';e.offsetWidth;e.style.transition='';}
+  if(bad())nm.style.overflowWrap='anywhere';
+}
 function goblinEnd(r){
   const e=el(r),g=(r<4?e:e.parentNode).querySelector('.c-gob');if(!g)return null;
+  if(r>3)e.parentNode.classList.add('con');
   g.classList.add('on','laugh');g.querySelector('.held').style.visibility='visible';
   const c=document.createElement('span');c.className=r<4?'pcoal coal':'coal';c.innerHTML=coal;
   (r<4?e:e.querySelector('.nm')).appendChild(c);return{g,c};
@@ -150,32 +161,33 @@ function say(g,k){const old=g.querySelector('.say');if(old)old.remove();const b=
 async function heist(me){
   const ok=()=>me===S&&me.box.isConnected,e=el(1),g=e.querySelector('.c-heist'),prize=e.querySelector('.prize');
   g.classList.add('on');snd('cuerda');
-  await anim(g,[{transform:'translateY(-90vh) rotate(5deg)'},{transform:'translateY(5vh) rotate(-3deg)',offset:.75},{transform:'none'}],{duration:600}).finished;if(!ok())return;
-  let b=say(g,'roba');await wait(900);if(!ok())return;
+  await anim(g,[{transform:'translateY(-90vh) rotate(5deg)'},{transform:'translateY(5vh) rotate(-3deg)',offset:.75},{transform:'none'}],{duration:1000}).finished;if(!ok())return;
+  let b=say(g,'roba');await wait(3700);if(!ok())return;
   const p=prize.getBoundingClientRect(),h=g.querySelector('.grab').getBoundingClientRect(),to=`translate(${h.left+h.width/2-p.left-p.width/2}px,${h.top+h.height/2-p.top-p.height/2}px)`;
   snd('robo');g.classList.add('laugh');
-  const held=anim(prize,[{transform:'none'},{transform:to+' rotate(-14deg) scale(.8)'}],{duration:400,fill:'both'});await held.finished;if(!ok())return;
-  await wait(800);if(!ok())return;b.remove();
+  const held=anim(prize,[{transform:'none'},{transform:to+' rotate(-14deg) scale(.8)'}],{duration:500,fill:'both'});await held.finished;if(!ok())return;
+  b.remove();snd('risa');await wait(2300);if(!ok())return;
   g.classList.remove('laugh');snd('achu');
-  anim(g,[{transform:'none'},{transform:'rotate(-9deg) scale(1.05,.95)',offset:.6},{transform:'rotate(13deg)',offset:.72},{transform:'none'}],{duration:800});await wait(560);if(!ok())return;
+  anim(g,[{transform:'none'},{transform:'rotate(-9deg) scale(1.05,.95)',offset:.6},{transform:'rotate(13deg)',offset:.72},{transform:'none'}],{duration:900});await wait(620);if(!ok())return;
   b=say(g,'devuelve');
-  held.cancel();anim(prize,[{transform:to+' rotate(-14deg) scale(.8)'},{transform:'translateY(-13vh) rotate(190deg) scale(1.1)',offset:.55},{transform:'rotate(360deg)'}],{duration:650,easing:'ease-in-out'});snd('lanzar');
-  await wait(650);if(!ok())return;snd('regalo');pop(prize,40);
-  await wait(950);if(!ok())return;b.remove();snd('cuerda');
-  await anim(g,[{transform:'none'},{transform:'translateY(3vh)',offset:.25},{transform:'translateY(-95vh)'}],{duration:420,easing:'ease-in'}).finished;
+  held.cancel();anim(prize,[{transform:to+' rotate(-14deg) scale(.8)'},{transform:'translateY(-13vh) rotate(190deg) scale(1.1)',offset:.55},{transform:'rotate(360deg)'}],{duration:900,easing:'ease-in-out'});snd('lanzar');
+  await wait(900);if(!ok())return;snd('regalo');pop(prize,40);
+  await wait(2700);if(!ok())return;b.remove();snd('cuerda');
+  await anim(g,[{transform:'none'},{transform:'translateY(3vh)',offset:.25},{transform:'translateY(-95vh)'}],{duration:800,easing:'ease-in'}).finished;
   g.classList.remove('on');
 }
 async function goblin(r){
   const e=el(r),g=(r<4?e:e.parentNode).querySelector('.c-gob'),side=r===2?-1:1;
   const loot=e.querySelector('.loot')||giveLoot(r);
+  if(r>3)e.parentNode.classList.add('con');
   g.classList.add('on','hop');snd('saltos');
-  await anim(g,[{transform:`translateX(${side*48}vw)`},{transform:'none'}],{duration:900,easing:'linear'}).finished;
+  await anim(g,[{transform:`translateX(${side*48}vw)`},{transform:'none'}],{duration:1500,easing:'linear'}).finished;
   g.classList.remove('hop');
   snd('robo');
   const a=loot.getBoundingClientRect(),b=g.querySelector('.held').getBoundingClientRect();
-  await anim(loot,[{transform:'none'},{transform:`translate(${(b.left-a.left)*.5}px,${(b.top-a.top)*.5-50}px) rotate(-160deg)`},{transform:`translate(${b.left-a.left}px,${b.top-a.top}px) rotate(-360deg)`}],{duration:450}).finished;
+  await anim(loot,[{transform:'none'},{transform:`translate(${(b.left-a.left)*.5}px,${(b.top-a.top)*.5-50}px) rotate(-160deg)`},{transform:`translate(${b.left-a.left}px,${b.top-a.top}px) rotate(-360deg)`}],{duration:650}).finished;
   loot.remove();
-  const x=goblinEnd(r);if(x){snd('carbon');const b=say(g,'ultimo');await toss(x.c,g,750);await wait(1450);b.remove();snd('risa');}
+  const x=goblinEnd(r);if(x){snd('carbon');const b=say(g,'ultimo');await toss(x.c,g,750);await wait(3900);b.remove();snd('risa');}
 }
 const DOOR={3:['translateX(55vw)','none'],2:['translateX(-60vw)','none'],1:['translateY(-95vh) rotate(-7deg)','none']};
 async function award(r,d){
@@ -195,7 +207,7 @@ function still(r,d){
   text(r,d);if(r<4)el(r).querySelector('.prize').classList.add('on');
   if(!xm())return;
   if(r<4){const c=el(r).querySelector('.cast');c.classList.add('on');if(r>1)c.classList.add('joy');c.querySelector('.carry').remove();const h=c.querySelector('.chute');if(h)h.remove();}
-  consol(r);if(r===1&&S.top>1){const l=el(S.top).querySelector('.loot');if(l)l.remove();goblinEnd(S.top);}
+  consol(r);if(r===1&&S.top>1&&S.carbon){const l=el(S.top).querySelector('.loot');if(l)l.remove();goblinEnd(S.top);}
 }
 async function run(){
   const me=S;if(me.busy)return;me.busy=true;
@@ -206,19 +218,19 @@ async function run(){
       else{snd('fila',r);anim(text(r,d),[{opacity:0,transform:'translateY(40px) scale(.94)'},{opacity:1,transform:'none'}],{duration:600});}
       if(me===S){const x=consol(r);if(x){slam(x);if(r===me.top)snd('regalo');}}
       if(me!==S)return;
-      if(xm()&&r===1&&me.top>1){await wait(600);if(me===S&&me.box.isConnected&&me.robo)await heist(me);if(me===S&&me.box.isConnected)await goblin(me.top);}
+      if(xm()&&r===1&&me.top>1){await wait(600);if(me===S&&me.box.isConnected&&me.robo)await heist(me);if(me===S&&me.box.isConnected&&me.carbon)await goblin(me.top);}
     }catch(e){if(me===S&&me.box.isConnected)console.error(e);}
-    await wait(Math.max(250,ms(r,me.top,me.robo)-(Date.now()-t0)));
+    await wait(Math.max(250,ms(r,me.top,me.robo,me.carbon)-(Date.now()-t0)));
   }
   me.busy=false;
 }
 /* instant: la página se abrió con los resultados ya puestos */
-function update(c,instant,robo=true){
-  S.robo=robo; // interruptor del panel: robo de la copa
+function update(c,instant,robo=true,carbon=true){
+  S.robo=robo;S.carbon=carbon; // interruptores del panel
   const map={};c.results.forEach(x=>map[x.rank]=x);
   for(let r=S.top;r>=1;r--)if(map[r]&&!S.seen.has(r)){S.seen.add(r);if(instant)still(r,map[r]);else S.q.push([r,map[r]]);}
   if(!instant)run();
 }
 window.Podio={ms,mount,update,stale:c=>!S||!S.box.isConnected||S.id!==c.id||S.top!==c.top||S.seen.size>c.reveal,
-  total:(from,top,robo=true)=>{let t=0;for(let r=top-from;r>=1;r--)t+=ms(r,top,robo);return t;}};
+  total:(from,top,robo=true,carbon=true)=>{let t=0;for(let r=top-from;r>=1;r--)t+=ms(r,top,robo,carbon);return t;}};
 })();
