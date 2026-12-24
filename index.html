@@ -148,7 +148,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 6px;letter-spa
 
 <script src="navidad.js?v=5"></script>
 <script src="sonidos.js?v=3"></script>
-<script src="podio.js?v=2"></script>
+<script src="podio.js?v=3"></script>
 <script src="regalo.js?v=1"></script>
 <script>
 const SB_URL='https://xfyfyemujjstoexybsup.supabase.co';
@@ -260,7 +260,7 @@ function renderVoter(){
   }else{
     h+='<h2 class="cat-h gold">'+esc(c.name)+'</h2><p class="cat-d">Top '+c.top+'</p>';
     if(c.reveal<c.top||Date.now()<(V.hold||0))h+='<div class="card wait"><h2>Mirá la pantalla</h2><p style="margin-top:12px">Los resultados se revelan en vivo.</p></div>';
-    else c.results.slice().sort((a,b)=>a.rank-b.rank).forEach(r=>{h+='<div class="rk'+(r.rank===1?' w':'')+'"><b>'+(['','🥇','🥈','🥉'][r.rank]||r.rank)+'</b><span>'+esc(r.name)+(r.rank===c.top&&c.top>3?' 🪨':'')+(r.tie?' · empate':'')+'</span><i>'+r.votes+' voto'+(r.votes===1?'':'s')+'</i></div>';});
+    else c.results.slice().sort((a,b)=>a.rank-b.rank).forEach(r=>{h+='<div class="rk'+(r.rank===1?' w':'')+'"><b>'+(['','🥇','🥈','🥉'][r.rank]||r.rank)+'</b><span>'+esc(r.name)+(r.rank===c.top&&c.top>1?' · ⚫ carbón':r.rank>3?' 🍬':'')+(r.tie?' · empate':'')+'</span><i>'+r.votes+' voto'+(r.votes===1?'':'s')+'</i></div>';});
   }
   if(V.err)h+='<div class="err" style="text-align:center">'+esc(V.err)+'</div>';
   h+='<p class="note" style="margin-top:26px"><a href="#" id="out" style="color:var(--mut)">Cambiar de número</a></p>';

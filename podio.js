@@ -39,10 +39,11 @@ const css=`
 .c-deer .carry{left:auto;right:-2vh;top:1vh}.c-santa .carry{left:10.5vh;top:0;margin:0}
 .loot,.coal{display:inline-block;height:3.6vh;vertical-align:middle;margin-left:.5vw}.loot svg,.coal svg{height:100%;display:block;overflow:visible}
 .plist .loot,.plist .coal{position:absolute;right:1.4vw;bottom:calc(100% - .5vh);margin:0}
-.p2 .pcoal svg{margin-left:auto}
+.plist .coal{height:6.4vh;right:.4vw;bottom:calc(100% - .7vh)}
+.pc>.pcoal{position:absolute;z-index:4;bottom:.4vh;height:7vh;margin:0}.p3>.pcoal{left:-1vw}.p2>.pcoal{right:-.4vw}
+.treat{height:4.4vh;flex:none}.treat svg{height:100%;display:block;overflow:visible}html:not(.navidad) .treat{display:none}
 html:has(#s.res) .xmoon{opacity:.22;box-shadow:none}
 .held{position:absolute;height:4.4vh;left:-1vh;bottom:4vh;visibility:hidden}.held svg{height:100%}
-.pcoal{position:absolute;left:0;right:0;bottom:-.4vh;height:3.4vh;z-index:2;text-align:right}
 html:not(.navidad) .cast,html:not(.navidad) .loot,html:not(.navidad) .coal{display:none}
 .walk .lg{animation:plg .26s ease-in-out infinite alternate}.walk .lg.b{animation-direction:alternate-reverse}
 @keyframes plg{from{transform:rotate(-24deg)}to{transform:rotate(24deg)}}
@@ -60,7 +61,14 @@ const st=document.createElement('style');st.textContent=css;document.head.append
 const cup=(a,b,n)=>`<svg viewBox="0 0 80 90"><path d="M20 16C-2 12 0 46 28 46M60 16C82 12 80 46 52 46" fill="none" stroke="${b}" stroke-width="6"/><path d="M16 8H64C64 40 56 56 40 58C24 56 16 40 16 8Z" fill="${a}"/><path d="M23 13C24 34 28 45 35 51" stroke="#fff" stroke-width="5" opacity=".6" fill="none" stroke-linecap="round"/><path d="M36 56H44V70H36Z" fill="${b}"/><rect x="22" y="69" width="36" height="8" rx="2" fill="${a}"/><rect x="16" y="77" width="48" height="11" rx="3" fill="#5a2a1c"/><rect x="13" y="4" width="54" height="7" rx="3.5" fill="${b}"/><text x="40" y="39" text-anchor="middle" font-family="Bebas Neue,sans-serif" font-size="27" fill="#5a3208">${n}</text></svg>`;
 const CUP={1:cup('#ffcf5c','#e0a22e',1),2:cup('#dfe8ef','#a3b4c3',2),3:cup('#e09a5f','#b06a35',3)};
 const gift='<svg viewBox="0 0 40 40"><rect x="5" y="15" width="30" height="23" rx="2" fill="#2f9a63"/><rect x="3" y="11" width="34" height="8" rx="2" fill="#3ddc84"/><path d="M17 11h6v27h-6z" fill="#d3203c"/><path d="M20 11C8 12 8 0 14 2S20 11 20 11S20 4 26 2S32 12 20 11Z" fill="#d3203c"/></svg>';
-const coal='<svg viewBox="0 0 74 40"><path d="M4 36L9 21L22 16L32 25L31 38H6Z" fill="#20252c"/><path d="M27 38L31 20L45 13L55 22L54 38Z" fill="#323a44"/><path d="M50 38L54 25L65 23L72 32L69 38Z" fill="#1a1e24"/><path d="M11 23L21 19L26 25M34 22L44 17L50 23M57 28L64 26" stroke="#7d8b9a" stroke-width="2" fill="none"/></svg>';
+const lump=(x,y,k,c,h)=>`<g transform="translate(${x} ${y}) scale(${k})"><path d="M-17 13L-19-2L-9-15L7-17L19-6L17 12L6 17Z" fill="${c}" stroke="#05070a" stroke-width="2"/><path d="M-9-15L-3-3L-19-2ZM-3-3L7-17L19-6Z" fill="${h}"/><path d="M-3-3L6 17" stroke="#05070a" stroke-width="1.5"/><path d="M-7 6L-1 2L4 8" stroke="#ff7a2e" stroke-width="2.6" fill="none" stroke-linecap="round"/></g>`;
+// montón de carbón con brasas y su letrero, para que no parezcan piedras
+const coal='<svg viewBox="0 0 130 84"><ellipse cx="65" cy="77" rx="60" ry="7" fill="#ff7a2e" opacity=".35"/>'+lump(24,64,1,'#14181e','#3d4753')+lump(104,64,1.05,'#14181e','#3d4753')+lump(64,62,1.15,'#1b2027','#4a5563')+lump(44,44,.95,'#101419','#39424e')+lump(85,43,.95,'#101419','#39424e')+'<path d="M61 14h8v34h-8z" fill="#7a4a28"/><rect x="14" y="2" width="102" height="27" rx="5" fill="#fff3d6" stroke="#7a4a28" stroke-width="3"/><text x="65" y="23" text-anchor="middle" font-family="Bebas Neue,sans-serif" font-size="24" letter-spacing="1.5" fill="#14181e">CARBÓN</text></svg>';
+const TREAT=[
+ '<svg viewBox="0 0 40 40"><path d="M14 38V14a8 8 0 0 1 16 0v3" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/><path d="M14 38V14a8 8 0 0 1 16 0v3" fill="none" stroke="#e0243f" stroke-width="8" stroke-dasharray="5 5"/></svg>',
+ '<svg viewBox="0 0 52 40"><path d="M14 20L2 9V31ZM38 20L50 9V31Z" fill="#ff9ec4"/><circle cx="26" cy="20" r="14" fill="#ff5a96"/><path d="M26 6a14 14 0 0 1 0 28C18 26 34 14 26 6Z" fill="#fff" opacity=".85"/></svg>',
+ '<svg viewBox="0 0 40 40"><path d="M20 24V39" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="20" cy="15" r="14" fill="#4be39a"/><path d="M20 15a3 3 0 0 1 6 0a7 7 0 0 1-13 2a10 10 0 0 1 17-9" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>',
+ '<svg viewBox="0 0 40 40"><rect x="5" y="15" width="30" height="23" rx="2" fill="#3b8fe0"/><rect x="3" y="11" width="34" height="8" rx="2" fill="#6db5f5"/><path d="M17 11h6v27h-6zM20 11C8 12 8 0 14 2S20 11 20 11S20 4 26 2S32 12 20 11Z" fill="#ffcf5c"/></svg>'];
 const lg=(x,y,b,s)=>`<g transform="translate(${x} ${y})"><g class="lg${b?' b':''}">${s}</g></g>`;
 const elf=(c,h,skin)=>{const L='<path d="M0 0V22" stroke="#fff" stroke-width="9"/><path d="M0 1V22" stroke="#d3203c" stroke-width="9" stroke-dasharray="4 4"/><path d="M-6 20H6Q16 19 17 11Q21 26 8 29H-6Z" fill="'+h+'"/>';
 return `<svg viewBox="0 0 90 130">${lg(37,98,0,L)}${lg(53,98,1,L)}<path d="M31 70L18 46M59 70L72 46" stroke="${c}" stroke-width="10" stroke-linecap="round"/><circle cx="17" cy="43" r="6" fill="${skin}"/><circle cx="73" cy="43" r="6" fill="${skin}"/><path d="M30 64H60L69 102L60 97L52 103L45 97L37 103L30 97L21 102Z" fill="${c}"/><rect x="26" y="83" width="38" height="7" fill="#3a2418"/><rect x="40" y="81" width="11" height="11" rx="2" fill="none" stroke="#ffcf5c" stroke-width="3"/><path d="M27 43L8 34L25 53ZM63 43L82 34L65 53Z" fill="${skin}"/><circle cx="45" cy="47" r="20" fill="${skin}"/><path d="M29 63L37 70L45 63L53 70L61 63L57 60H33Z" fill="#ffcf5c"/><circle cx="38" cy="46" r="2.6"/><circle cx="52" cy="46" r="2.6"/><circle cx="32" cy="53" r="4" fill="#f08a7a" opacity=".7"/><circle cx="58" cy="53" r="4" fill="#f08a7a" opacity=".7"/><path d="M37 54Q45 63 53 54Z" fill="#8f1027"/><path d="M23 37C27 14 44 2 70 12C60 14 64 24 67 37Z" fill="${h}"/><rect x="20" y="32" width="50" height="9" rx="4.5" fill="#fff"/><circle cx="72" cy="13" r="5.5" fill="#ffcf5c"/></svg>`;};
@@ -84,7 +92,7 @@ const xm=()=>document.documentElement.classList.contains('navidad');
 const snd=(n,a)=>{try{if(window.Sonido)Sonido.play(n,a);}catch(e){}};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const anim=(el,k,o)=>el.animate(k,Object.assign({fill:'backwards',easing:'ease-out'},o));
-const ms=(r,top)=>{if(!xm())return r<4?1500:900;const last=r===top?3600:0;return (r===1?6400:r<4?4200:900)+last;};
+const ms=(r,top)=>{if(!xm())return r<4?1500:900;return r===1?6400+(top>1?6200:0):r<4?4200:900;}; // al final entra Don Carbón
 const votes=v=>v+' voto'+(v===1?'':'s');
 let S=null;
 function mount(box,c){
@@ -112,15 +120,19 @@ function toss(node,from,dur){ // node ya está en su sitio final; llega volando 
 }
 const slam=n=>anim(n,[{opacity:0,transform:'scale(2.4)'},{opacity:1,transform:'scale(.92)',offset:.7},{transform:'none'}],{duration:520});
 function pop(e,n){if(!window.confetti)return;const b=e.getBoundingClientRect();confetti({particleCount:n,spread:80,startVelocity:32,origin:{x:(b.left+b.width/2)/innerWidth,y:b.top/innerHeight},colors:['#ffcf5c','#e0344f','#2fb36d','#fff']});}
+// regalito de consolación; el del último es el que Don Carbón se lleva
+function giveLoot(r){const e=el(r),l=document.createElement('span');l.className='loot';l.innerHTML=gift;e.querySelector(r<4?'.pname':'.nm').appendChild(l);return l;}
+function giveTreat(r){const e=el(r),t=document.createElement('span');t.className='treat';t.innerHTML=TREAT[r%4];e.querySelector('.vt').before(t);return t;}
+const consol=r=>{if(!xm()||(r<4&&r!==S.top)||r===1)return;const x=r===S.top?giveLoot(r):giveTreat(r);return x;};
 function goblinEnd(r){
   const e=el(r),g=(r<4?e:e.parentNode).querySelector('.c-gob');if(!g)return null;
   g.classList.add('on','laugh');g.querySelector('.held').style.visibility='visible';
   const c=document.createElement('span');c.className=r<4?'pcoal coal':'coal';c.innerHTML=coal;
-  (r<4?e.querySelector('.ptop'):e.querySelector('.nm')).appendChild(c);return{g,c};
+  (r<4?e:e.querySelector('.nm')).appendChild(c);return{g,c};
 }
 async function goblin(r){
   const e=el(r),g=(r<4?e:e.parentNode).querySelector('.c-gob'),side=r===2?-1:1;
-  const loot=document.createElement('span');loot.className='loot';loot.innerHTML=gift;(r<4?e.querySelector('.pname'):e.querySelector('.nm')).appendChild(loot);slam(loot);snd('regalo');
+  const loot=e.querySelector('.loot')||giveLoot(r);
   g.classList.add('on','hop');snd('saltos');
   await anim(g,[{transform:`translateX(${side*48}vw)`},{transform:'none'}],{duration:1500,easing:'linear'}).finished;
   g.classList.remove('hop');
@@ -148,7 +160,7 @@ function still(r,d){
   text(r,d);if(r<4)el(r).querySelector('.prize').classList.add('on');
   if(!xm())return;
   if(r<4){const c=el(r).querySelector('.cast');c.classList.add('on');if(r>1)c.classList.add('joy');c.querySelector('.carry').remove();const h=c.querySelector('.chute');if(h)h.remove();}
-  if(r===S.top&&r>1)goblinEnd(r);
+  consol(r);if(r===1&&S.top>1){const l=el(S.top).querySelector('.loot');if(l)l.remove();goblinEnd(S.top);}
 }
 async function run(){
   const me=S;if(me.busy)return;me.busy=true;
@@ -157,8 +169,9 @@ async function run(){
     try{
       if(r<4){if(xm())await award(r,d);else{el(r).querySelector('.prize').classList.add('on');slam(el(r).querySelector('.prize'));slam(text(r,d));snd(['','oro','plata','bronce'][r]);if(r===1&&window.fire)window.fire();}}
       else{snd('fila',r);anim(text(r,d),[{opacity:0,transform:'translateY(40px) scale(.94)'},{opacity:1,transform:'none'}],{duration:600});}
+      if(me===S){const x=consol(r);if(x){slam(x);if(r===me.top)snd('regalo');}}
       if(me!==S)return;
-      if(xm()&&r===me.top&&r>1){await wait(500);if(me===S)await goblin(r);}
+      if(xm()&&r===1&&me.top>1){await wait(2600);if(me===S&&me.box.isConnected)await goblin(me.top);}
     }catch(e){if(me===S&&me.box.isConnected)console.error(e);}
     await wait(Math.max(250,ms(r,me.top)-(Date.now()-t0)));
   }
