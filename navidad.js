@@ -31,8 +31,6 @@ body{background:none}
 .xleg.b{animation-direction:alternate-reverse}
 .xarm{transform-origin:112px 56px;animation:xwave .5s ease-in-out infinite alternate}
 @keyframes xwave{from{transform:rotate(-14deg)}to{transform:rotate(24deg)}}
-.xnose{animation:xno .7s ease-in-out infinite alternate}
-@keyframes xno{from{opacity:.25}to{opacity:.85}}
 body.r-a .xmoon{display:none}
 body.r-a .xlights,body.r-a .xland{opacity:.35}
 @media (max-width:900px){.xmoon{left:66%;top:62%}}
@@ -72,7 +70,7 @@ input,textarea,select{background:#081827}
 .brand h1::before,.s-top h1::before{content:'';position:absolute;left:-.42em;top:-.36em;width:.86em;height:.7em;transform:rotate(-20deg);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 86 70'%3E%3Cpath d='M12 54C16 22 38 4 64 14c10 4 14 12 14 22-8-8-14-8-16-4 4 6 6 14 6 22z' fill='%23d3203c'/%3E%3Cpath d='M30 52c0-16 8-28 24-34' stroke='%23a3142e' stroke-width='4' fill='none'/%3E%3Crect x='5' y='50' width='70' height='16' rx='8' fill='%23fff'/%3E%3Ccircle cx='78' cy='40' r='8' fill='%23fff'/%3E%3C/svg%3E") center/contain no-repeat}
 .s-top h1{margin-left:.3em}
 `;
-const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
+const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);document.documentElement.classList.add('navidad');
 
 const COL=['#ff4358','#3ddc84','#ffcf5c','#58b7ff','#ff8a3d'];
 const R=(a,b)=>a+Math.random()*(b-a);
@@ -96,7 +94,7 @@ const land=`<svg class="xland" viewBox="0 0 1440 260" preserveAspectRatio="xMidY
 
 /* ---- trineo ---- */
 const leg=(x,b,d)=>`<g transform="translate(${x} 50)"><g class="xleg${b?' b':''}" style="animation-delay:${d}s"><path d="M0 0L2 15L-3 29" fill="none" stroke="${b?'#7d5233':'#94633f'}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M-3 28v3" stroke="#2d1d14" stroke-width="6" stroke-linecap="round"/></g></g>`;
-const deer=(x,y,d,red)=>`<g transform="translate(${x} ${y})"><g class="xdeer" style="animation-delay:${d}s">${leg(27,1,d)}${leg(60,1,d)}<path d="M20 40Q12 34 13 28" stroke="#f1e2cf" stroke-width="6" stroke-linecap="round" fill="none"/><path d="M20 40Q22 28 42 31Q58 32 64 24L74 12L86 22L76 40Q70 56 50 55Q22 58 20 40Z" fill="#a9744a"/><path d="M34 54Q52 58 68 50Q56 50 34 54Z" fill="#e6cda9"/><path d="M72 18Q78 6 90 12L103 21Q105 28 96 28Q84 30 76 24Z" fill="#b57f53"/><path d="M77 11L68 6L72 15Z" fill="#94633f"/><path d="M80 9C76-2 82-8 78-16M79-2L70-9M80-8L88-14M85 9C86 0 92-4 91-12M87 1L96-4" fill="none" stroke="#e9d3ae" stroke-width="3" stroke-linecap="round"/><circle cx="89" cy="17" r="1.9" fill="#1a1210"/><circle cx="103" cy="22" r="${red?4.6:3}" fill="${red?'#ff2b3f':'#2d1d14'}"/>${red?'<circle class="xnose" cx="103" cy="22" r="13" fill="#ff2b3f" opacity=".5"/>':''}<path d="M65 24L80 37" stroke="#d3203c" stroke-width="5"/><circle cx="78" cy="38" r="3.4" fill="#ffcf5c"/><path d="M42 30V56" stroke="#d3203c" stroke-width="4"/>${leg(33,0,d)}${leg(68,0,d)}</g></g>`;
+const deer=(x,y,d)=>`<g transform="translate(${x} ${y})"><g class="xdeer" style="animation-delay:${d}s">${leg(27,1,d)}${leg(60,1,d)}<path d="M20 40Q12 34 13 28" stroke="#f1e2cf" stroke-width="6" stroke-linecap="round" fill="none"/><path d="M20 40Q22 28 42 31Q58 32 64 24L74 12L86 22L76 40Q70 56 50 55Q22 58 20 40Z" fill="#a9744a"/><path d="M34 54Q52 58 68 50Q56 50 34 54Z" fill="#e6cda9"/><path d="M72 18Q78 6 90 12L103 21Q105 28 96 28Q84 30 76 24Z" fill="#b57f53"/><path d="M77 11L68 6L72 15Z" fill="#94633f"/><path d="M80 9C76-2 82-8 78-16M79-2L70-9M80-8L88-14M85 9C86 0 92-4 91-12M87 1L96-4" fill="none" stroke="#e9d3ae" stroke-width="3" stroke-linecap="round"/><circle cx="89" cy="17" r="1.9" fill="#1a1210"/><circle cx="103" cy="22" r="3" fill="#2d1d14"/><path d="M65 24L80 37" stroke="#d3203c" stroke-width="5"/><circle cx="78" cy="38" r="3.4" fill="#ffcf5c"/><path d="M42 30V56" stroke="#d3203c" stroke-width="4"/>${leg(33,0,d)}${leg(68,0,d)}</g></g>`;
 const sled=document.createElement('div');sled.id='xsled';
 sled.innerHTML=`<svg viewBox="0 0 520 150"><path d="M122 64Q300 62 482 58M122 70Q250 80 390 66" fill="none" stroke="#ffcf5c" stroke-width="2"/>
 <path d="M28 78C14 40 34 14 58 18C84 20 92 52 84 84Z" fill="#8a5a34"/><path d="M44 21Q58 12 70 22L64 29H50Z" fill="#a9744a"/><path d="M47 27H67" stroke="#ffcf5c" stroke-width="3"/><rect x="22" y="38" width="20" height="20" fill="#2f9a63" transform="rotate(-14 32 48)"/><path d="M31 36L35 58M22 50L42 45" stroke="#fff" stroke-width="3"/><rect x="64" y="34" width="17" height="19" fill="#58b7ff" transform="rotate(10 72 44)"/><path d="M73 34L70 54" stroke="#ffcf5c" stroke-width="3"/>
@@ -105,7 +103,7 @@ sled.innerHTML=`<svg viewBox="0 0 520 150"><path d="M122 64Q300 62 482 58M122 70
 <g class="xarm"><path d="M112 58L132 34" stroke="#b5162f" stroke-width="12" stroke-linecap="round"/><circle cx="133" cy="32" r="7" fill="#fff"/><circle cx="137" cy="25" r="6" fill="#2f9a63"/></g>
 <path d="M10 60C4 46 22 42 24 58C28 74 44 80 66 80H112C134 80 140 66 148 54C156 44 170 52 164 64C156 92 144 112 116 112H52C24 112 14 88 10 60Z" fill="#b5162f"/><path d="M10 60C4 46 22 42 24 58C28 74 44 80 66 80H112C134 80 140 66 148 54" fill="none" stroke="#ffcf5c" stroke-width="5" stroke-linecap="round"/><path d="M50 97Q62 86 74 97T98 97T122 95" stroke="#ffcf5c" stroke-width="3" fill="none"/>
 <path d="M50 112V126M112 112V126" stroke="#e0a93a" stroke-width="5"/><path d="M18 127H146C172 127 178 106 164 100" fill="none" stroke="#ffcf5c" stroke-width="5" stroke-linecap="round"/>
-${deer(182,38,0)}${deer(280,33,-.2)}${deer(382,28,-.4,1)}</svg>`;
+${deer(182,38,0)}${deer(280,33,-.2)}${deer(382,28,-.4)}</svg>`;
 
 root.innerHTML='<div class="xa"></div>'+Array.from({length:46},()=>`<i class="xstar" style="left:${R(0,100)}%;top:${R(0,58)}%;animation-delay:${-R(0,5)}s;animation-duration:${R(1.6,4.5)}s"></i>`).join('')+'<div class="xmoon"></div>'+land;
 const cv=document.createElement('canvas');cv.id='xsnow';root.appendChild(cv);
@@ -131,7 +129,7 @@ function size(){
   if(calm()){step(0);}
 }
 function santa(){
-  if(pass||mode()==='a'||calm()||document.hidden)return;
+  if(pass||mode()==='a'||calm()||document.hidden||document.querySelector('.stage'))return; // en el podio Santa llega en paracaídas
   const w=sled.offsetWidth;dir=-dir;
   const vh=document.getElementById('v').offsetHeight,low=mode()==='v'&&W<=900&&vh<H*.78; // en el teléfono pasa debajo de la tarjeta
   pass={t:0,w,dur:W>900?11:8,y:low?vh-10+H*.075:H*R(.13,.2),amp:H*(low?.015:R(.03,.06)),drop:[.25,.45,.66,.8].map(v=>v+R(-.05,.05))};
@@ -182,7 +180,7 @@ function loop(now){
 }
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(root.clientWidth!==W||root.clientHeight!==H)size();},150);});
 addEventListener('hashchange',()=>{pass=null;sled.style.visibility='hidden';size();});
-addEventListener('premios:ganador',santa);
+addEventListener('premios:podio',()=>{pass=null;sled.style.visibility='hidden';nextPass=0;});
 addEventListener('premios:voto',()=>{if(calm())return;for(let i=0;i<70;i++)bits.push({x:W/2+R(-W*.3,W*.3),y:H*.55,vx:R(-150,150),vy:R(-340,-90),g:330,l:1,d:R(.45,.8),r:R(2,5.5),c:COL[i%5]});});
 size();nextPass=performance.now()+3500;requestAnimationFrame(loop);
 })();
