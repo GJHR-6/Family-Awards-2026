@@ -20,6 +20,14 @@ function kit(cx,out){
   // voz: sierra por dos formantes
   const voice=(t,f,dur,f1,f2,v,to)=>{const s=cx.createOscillator(),g=env(t,.035,dur,v);s.type='sawtooth';s.frequency.setValueAtTime(f,t);s.frequency.exponentialRampToValueAtTime(to||f*.8,t+dur);[[f1,1],[f2,.45]].forEach(([x,k])=>{const q=cx.createBiquadFilter(),h=cx.createGain();q.type='bandpass';q.frequency.value=x;q.Q.value=6;h.gain.value=k*3;s.connect(q).connect(h).connect(g);});noise(t,.06,'bandpass',f2,v*.35);s.start(t);s.stop(t+dur+.02);};
   return{
+    _:{jingle,osc,noise},
+    // trineo: pasa de un lado al otro (dir 1 = hacia la derecha), sube al acercarse y baja al irse
+    trineo:(t,{dur,dir})=>{const g=cx.createGain(),p=cx.createStereoPanner(),k=kit(cx,g);g.connect(p).connect(out);
+      g.gain.value=.0001;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.9,t+dur*.45);g.gain.setValueAtTime(.9,t+dur*.6);g.gain.linearRampToValueAtTime(.0001,t+dur);
+      p.pan.value=-dir*.85;p.pan.setValueAtTime(-dir*.85,t);p.pan.linearRampToValueAtTime(dir*.85,t+dur);
+      for(let u=.1,i=0;u<dur-.2;u+=.28,i++){k._.jingle(t+u,i%2?.07:.13);[0,.08].forEach((x,j)=>k._.osc('triangle',t+u+x,.05,j?560:740,.09,{to:300}));}
+      k.jojojo(t+dur*.48);},
+    paquete:t=>{osc('sine',t,.7,1500,.05,{a:.05,to:620,vib:7});bell(t+.05,91,.04,.5);},
     fila:(t,r=5)=>{const m=[84,81,79,76,72][Math.min(4,Math.max(0,r-4))];osc('triangle',t,.3,N(m),.24);bell(t+.05,m+12,.07,.6);},
     regalo:t=>[79,83,86,91].forEach((m,i)=>bell(t+i*.07,m,.1,.5)),
     saltos:t=>[0,.6,1.2].forEach((x,i)=>{osc('sine',t+x,.26,150+i*22,.36,{to:430+i*40,vib:19});thump(t+x+.3,.24);}),
