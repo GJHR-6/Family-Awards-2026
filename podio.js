@@ -119,8 +119,8 @@ function mount(box,c){
 const el=r=>S.box.querySelector('[data-r="'+r+'"]');
 function text(r,d){
   const e=el(r),tie=d.tie?' <span class="pill">EMPATE</span>':'';e.classList.add('on');
-  if(r<4){const n=e.querySelector('.pname');n.classList.remove('no');n.innerHTML=esc(d.name)+tie;e.querySelector('.pv').textContent=votes(d.votes);return n;}
-  e.classList.remove('empty');e.querySelector('.nm').innerHTML=esc(d.name)+tie;e.querySelector('.vt').textContent=votes(d.votes);return e;
+  if(r<4){const n=e.querySelector('.pname');n.classList.remove('no');n.innerHTML=esc(d.name)+tie;e.querySelector('.pv').textContent=d.label||votes(d.votes);return n;}
+  e.classList.remove('empty');e.querySelector('.nm').innerHTML=esc(d.name)+tie;e.querySelector('.vt').textContent=d.label||votes(d.votes);return e;
 }
 function toss(node,from,dur){ // node ya está en su sitio final; llega volando desde "from"
   const a=from.getBoundingClientRect(),b=node.getBoundingClientRect(),dx=a.left+a.width/2-b.left-b.width/2,dy=a.top+a.height/2-b.top-b.height/2;

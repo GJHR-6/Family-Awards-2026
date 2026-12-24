@@ -61,6 +61,10 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--gold);outline-of
 .win h3{font-family:'Bebas Neue';font-weight:400;font-size:52px;line-height:1;margin:10px 0 4px;color:var(--gold)}.win.low h3{font-size:38px}
 .win .yo{font-size:22px;font-weight:800}.win p{margin:6px 0 0;color:var(--mut);line-height:1.4}
 @keyframes wpop{from{opacity:0;transform:scale(.6)}}@keyframes wsw{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}
+.vit{margin-top:22px;border:1px solid var(--line);border-radius:20px;padding:16px 14px;background:linear-gradient(180deg,rgba(60,38,20,.88),rgba(28,18,14,.92));box-shadow:0 0 0 3px rgba(255,207,92,.18) inset}
+.vit h3{font-family:'Bebas Neue';font-weight:400;font-size:32px;line-height:1;color:var(--gold);text-align:center;margin:0}
+.vit>p{text-align:center;margin:8px 0 0;color:var(--mut);line-height:1.4}.vit .tot{font-size:18px;font-weight:700;color:var(--text)}
+.vit .gr{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 8px;margin-top:14px}.vit .gr div{text-align:center;font-size:11.5px;line-height:1.2;overflow-wrap:anywhere;border-bottom:3px solid #8a5a34;padding-bottom:7px}.vit .gr svg{height:74px;display:block;margin:0 auto 5px}
 .rk span{flex:1;font-weight:600}.rk i{font-style:normal;color:var(--mut);font-size:14px}
 
 /* screen */
@@ -155,13 +159,14 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 6px;letter-spa
 <div id="a" class="hide"></div>
 
 <script src="navidad.js?v=5"></script>
-<script src="sonidos.js?v=6"></script>
-<script src="podio.js?v=8"></script>
+<script src="sonidos.js?v=7"></script>
+<script src="podio.js?v=9"></script>
+<script src="final.js?v=1"></script>
 <script src="regalo.js?v=1"></script>
 <script>
 const SB_URL='https://xfyfyemujjstoexybsup.supabase.co';
 const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhmeWZ5ZW11ampzdG9leHlic3VwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3NDU4OTgsImV4cCI6MjExMzMyMTg5OH0.4Ca3gtEiFvZjJjyLxZyOZ7oaghkVKNAcLPlU3pv1Rvw';
-const ERR={lleno:'La votación está llena.',numero_invalido:'Poné un número de 4 a 15 dígitos.',votacion_cerrada:'La votación ya cerró.',nominado_invalido:'Ese nominado ya no está.',pin_incorrecto:'PIN incorrecto.',faltan_nominados:'Faltan nominados: poné al menos 2.',nombre_vacio:'Poné un nombre para la categoría.',demasiadas_categorias:'Ya hay demasiadas categorías.',categoria_no_existe:'Esa categoría ya no existe.',premiacion_no_existe:'Esta premiación no existe.',titulo_vacio:'Poné un nombre para la premiación.',demasiadas_premiaciones:'Ya hay demasiadas premiaciones.'};
+const ERR={votacion_abierta:'Hay una votación abierta: cerrala primero.',sin_resultados:'Todavía no hay categorías con todos los resultados revelados.',lleno:'La votación está llena.',numero_invalido:'Poné un número de 4 a 15 dígitos.',votacion_cerrada:'La votación ya cerró.',nominado_invalido:'Ese nominado ya no está.',pin_incorrecto:'PIN incorrecto.',faltan_nominados:'Faltan nominados: poné al menos 2.',nombre_vacio:'Poné un nombre para la categoría.',demasiadas_categorias:'Ya hay demasiadas categorías.',categoria_no_existe:'Esa categoría ya no existe.',premiacion_no_existe:'Esta premiación no existe.',titulo_vacio:'Poné un nombre para la premiación.',demasiadas_premiaciones:'Ya hay demasiadas premiaciones.'};
 async function rpc(fn,args){
   let r;
   try{r=await fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(args||{})});}
@@ -201,7 +206,7 @@ let V={num:null,me:null,ppl:null,sel:null,state:null,key:'',picked:null,msg:'',b
 /* Quién es cada teléfono. El nombre se queda aquí: a la base solo va un número al azar, así el voto sigue siendo anónimo. */
 const WHO_KEY='premios_quien'+(EV?'_'+EV:'');
 const who=()=>{try{return JSON.parse(store.get(WHO_KEY))||{};}catch(e){return {};}};
-const PAIR=/\s(y|e|&)\s/i,NOBODY=/^(otr[oa]s?|ningun[oa]|nadie|todos)$/i;
+const {PAIR,NOBODY}=Final;
 const newNum=()=>{const a=crypto.getRandomValues(new Uint32Array(2));return String(1e11+(a[0]*4096+a[1]%4096)%9e11);};
 const isMe=n=>!!V.me&&(n===V.me.n||(V.me.p||[]).includes(n));
 const VOTE_PRE='premios_vote_'+(EV?EV+'_':'');
@@ -230,7 +235,7 @@ function holdBox(a,b){
 }
 async function pollVoter(){
   if(V.busy||(!V.num&&V.state&&V.ppl))return;
-  try{if(!V.num&&!V.ppl)V.ppl=await rpc('p_people',{p_ev:P_EV});const s=await rpc('p_state',{p_ev:P_EV});if(!V.busy){holdResults(V.state,s);holdBox(V.state,s);V.state=s;V.err='';document.title=s.title;}}
+  try{if(!V.num&&!V.ppl)V.ppl=await rpc('p_people',{p_ev:P_EV});const s=await rpc('p_state',{p_ev:P_EV});if(!V.busy){const o=V.state;holdResults(o,s);holdBox(o,s);await loadPrizes(o,s);V.state=s;V.err='';document.title=s.title;}}
   catch(e){V.err=e.message;if(gone(e)){clearInterval(timer);V.key='gone';$('#v').innerHTML=vHead()+goneHtml();return;}}
   renderVoter();
 }
@@ -273,6 +278,29 @@ function prizeHtml(c,st){
   });
   return h;
 }
+/* Vitrina: lo ganado en toda la noche. Se pide cuando cambia algo y nunca antes de que termine el podio. */
+async function loadPrizes(o,s){
+  const c=s.cur,k=JSON.stringify([s.finale,c&&[c.id,c.epoch,c.status,c.reveal]]);
+  if(V.resK===k||(!s.finale&&Date.now()<(V.hold||0)))return;
+  try{V.res=await rpc('p_results',{p_ev:P_EV});V.resK=k;}catch(e){return;}
+  if(s.finale&&o&&!o.finale)V.hold=Date.now()+1500+Final.total(Final.rank(V.res),s.heist!==false,s.coal!==false);
+}
+function cabinet(st){
+  if(!V.me.n||!V.res)return '';
+  const won=[];V.res.forEach(c=>c.results.forEach(r=>{if(isMe(r.name))won.push({r:r.rank,cat:c.name,coal:r.rank===c.top&&c.top>1&&st.coal!==false});}));
+  won.sort((a,b)=>a.r-b.r);
+  const n=k=>won.filter(k).length,tot=[['🥇',n(w=>w.r===1)],['🥈',n(w=>w.r===2)],['🥉',n(w=>w.r===3)],['🍬',n(w=>w.r>3&&!w.coal)],['⚫',n(w=>w.coal)]].filter(x=>x[1]).map(x=>x[0]+' '+x[1]).join(' &nbsp; ');
+  return '<div class="vit"><h3>Mis premios</h3>'+(won.length?'<p class="tot">'+tot+'</p><div class="gr">'+won.filter(w=>w.r<4).map(w=>'<div>'+medal(w.r)+esc(w.cat)+'</div>').join('')+'</div>':'<p>Aquí se van a juntar tus medallas de la noche.</p>')+'</div>';
+}
+function finaleHtml(st){
+  if(Date.now()<(V.hold||0)||!V.res)return '<div class="card wait"><div style="font-size:64px;line-height:1.2">🚂</div><h2>La gran final</h2><p style="margin-top:12px">Mirá la pantalla: ya llega el tren con los más premiados de la noche.</p></div>';
+  const l=Final.rank(V.res),x=l.find(r=>V.me.n&&r.name===V.me.n);let h='<h2 class="cat-h gold">Los más premiados de la noche</h2><p class="cat-d">Gana quien tiene más primeros lugares</p>';
+  if(x)h+='<div class="win'+(x.rank<4?'':' low')+'"><div class="ic">'+(x.rank<4?medal(x.rank):Podio.ART.treat(x.rank))+'</div><h3>'+(x.rank===1?'¡Ganaste la noche!':x.rank+'.º de la noche')+'</h3><div class="yo">'+esc(x.name)+'</div><p>'+x.label+(x.tie?' · empate':'')+'</p></div>';
+  else if(V.me.n)h+='<div class="win low"><div class="ic">'+Podio.ART.treat(1)+'</div><h3>¡Gracias por participar!</h3><div class="yo">'+esc(V.me.n)+'</div></div>';
+  l.slice(0,8).forEach(r=>{h+='<div class="rk'+(r.rank===1?' w':'')+(r===x?' yo':'')+'"><b>'+(['','🥇','🥈','🥉'][r.rank]||r.rank)+'</b><span>'+esc(r.name)+(r.tie?' · empate':'')+'</span><i>'+r.label+'</i></div>';});
+  if(x&&x.rank<4)cheer({id:'final',epoch:0,results:[x]});
+  return h;
+}
 function cheer(c){
   const k=c.id+'_'+c.epoch;if(V.fx===k)return;V.fx=k;
   const x=c.results.filter(r=>r.rank<4&&isMe(r.name)).sort((a,b)=>a.rank-b.rank)[0];
@@ -285,10 +313,11 @@ function renderVoter(){
   const st=V.state;
   const c=st.cur;
   const mine=c?myPick(c):null;
-  const sig=JSON.stringify([st.title,c&&[c.id,c.status,mine,c.reveal,c.results,c.nominees],V.picked,V.msg,V.err,Date.now()<(V.hold||0),Date.now()<(V.box||0)]);
+  const sig=JSON.stringify([st.title,st.finale,V.resK,c&&[c.id,c.status,mine,c.reveal,c.results,c.nominees],V.picked,V.msg,V.err,Date.now()<(V.hold||0),Date.now()<(V.box||0)]);
   if(sig===V.key)return;V.key=sig;
   let h=vHead(st.title),prize=false;
-  if(!c||c.status==='pending'){
+  if(st.finale)h+=finaleHtml(st);
+  else if(!c||c.status==='pending'){
     h+='<div class="card wait"><h2>Esperando la siguiente nominación</h2><p style="margin:16px 0"><span class="pulse"></span><span class="pulse"></span><span class="pulse"></span></p><p>Mirá la pantalla. Cuando abran la votación, aparece aquí.</p></div>';
   }else if(c.status==='voting'&&Date.now()<(V.box||0)){
     h+='<div class="card wait"><div style="font-size:64px;line-height:1.2">🎁</div><h2>Mirá la pantalla</h2><p style="margin-top:12px">Se está abriendo la siguiente nominación…</p></div>';
@@ -305,6 +334,7 @@ function renderVoter(){
     if(c.reveal<c.top||Date.now()<(V.hold||0))h+='<div class="card wait"><h2>Mirá la pantalla</h2><p style="margin-top:12px">Los resultados se revelan en vivo.</p></div>';
     else{prize=true;h+=prizeHtml(c,st);c.results.slice().sort((a,b)=>a.rank-b.rank).forEach(r=>{h+='<div class="rk'+(r.rank===1?' w':'')+(isMe(r.name)?' yo':'')+'"><b>'+(['','🥇','🥈','🥉'][r.rank]||r.rank)+'</b><span>'+esc(r.name)+(r.rank===c.top&&c.top>1&&st.coal!==false?' · ⚫ carbón':r.rank>3?' 🍬':'')+(r.tie?' · empate':'')+'</span><i>'+r.votes+' voto'+(r.votes===1?'':'s')+'</i></div>';});}
   }
+  if(st.finale?Date.now()>=(V.hold||0):!c||c.status!=='voting')h+=cabinet(st);
   if(V.err)h+='<div class="err" style="text-align:center">'+esc(V.err)+'</div>';
   h+='<p class="note" style="margin-top:26px"><a href="#" id="out" style="color:var(--mut)">'+(V.me.n?'Eres '+esc(V.me.n)+' · ':'')+'Cambiar de persona</a></p>';
   root.innerHTML=h;if(prize)cheer(c);
@@ -329,8 +359,27 @@ async function pollScreen(){
 }
 function qr(el,size,text){el.innerHTML='';try{new QRCode(el,{text:text,width:size,height:size,correctLevel:QRCode.CorrectLevel.M});}catch(e){el.textContent=text;}}
 const vcount=st=>'EN VIVO · '+st.voters+' conectado'+(st.voters===1?'':'s');
+/* Gran final: villa, tren y podio de los más premiados. inst: la página se abrió con la final ya puesta. */
+async function startFinale(st,inst){
+  const me=S.fin={},ok=()=>S.fin===me;S.key='fin';
+  let l;try{l=Final.rank(await rpc('p_results',{p_ev:P_EV}));}catch(e){if(ok()){S.fin=null;S.key=inst?'':'fin';}return;}
+  if(!ok())return;
+  Regalo.cancel();rpc('p_jokes',{p_ev:P_EV}).then(Podio.setJokes).catch(()=>{});
+  const root=$('#s'),paint=(res,body)=>{root.classList.remove('lobby');root.classList.add('finale');root.classList.toggle('res',res);root.innerHTML='<div class="s-top"><h1 class="gold">'+esc(st.title)+'</h1><div class="s-live"><span class="dot"></span> <span id="vc">'+vcount(S.state)+'</span></div></div><div class="s-main">'+body+'</div>';};
+  if(!inst)paint(false,'<div class="s-cat fin-t"><div class="k">Última parada</div><h2 class="gold">La gran final</h2><div class="d">Ya llega el tren con los más premiados de la noche</div></div>');
+  Final.show(true);
+  if(!inst){await Final.ride(ok);if(!ok())return;}
+  Final.dim();const top=Final.top(l);
+  paint(true,'<div class="s-cat"><div class="k">La gran final</div><h2 class="gold" style="font-size:clamp(34px,4.2vw,76px);margin:.05em 0">Los más premiados de la noche</h2></div><div id="stage"></div>');
+  if(!top){$('#stage').innerHTML='<p style="text-align:center">Todavía no hay medallas.</p>';return;}
+  Podio.mount($('#stage'),{id:'final',top});
+  if(!inst)await new Promise(r=>setTimeout(r,900));
+  if(ok())Podio.update({results:l.slice(0,top)},inst,S.state.heist!==false,S.state.coal!==false);
+}
 function renderScreen(){
   const st=S.state;if(!st)return;const c=st.cur;
+  if(st.finale){if(S.fin){const v=$('#vc');if(v)v.textContent=vcount(st);}else startFinale(st,!S.key);return;}
+  if(S.fin){S.fin=null;S.key='';Final.show(false);$('#s').classList.remove('finale');if(window.Sonido)Sonido.stop();}
   const sig=JSON.stringify([st.title,st.voters,st.cats,c,st.heist,st.coal]);
   if(sig===S.key)return;const first=!S.key;S.key=sig;
   const now=c?c.id+c.status:'';if(S.was!==now){rpc('p_jokes',{p_ev:P_EV}).then(Podio.setJokes).catch(()=>{});if(S.was!=null&&c&&c.status==='voting')Regalo.open(c.name);else Regalo.cancel();}S.was=now;
@@ -461,7 +510,7 @@ function renderAdmin(){
   const st=A.st;if(!st)return;
   const sig=JSON.stringify([st,A.confirm]);if(sig===A.key)return;
   const ae=document.activeElement;if(ae&&ae.id==='ttl'&&!A.force)return;A.key=sig;document.title='Panel · '+st.title;
-  let h='<div class="a-bar"><div class="a-row"><a class="btn sm ghost a-link" href="'+esc(HOME)+'">← Premiaciones</a><h1 class="gold" style="font-size:34px;flex:1">Panel</h1><span class="pill">'+st.voters+' conectados</span></div><div class="a-row" style="margin-top:8px"><input id="ttl" value="'+esc(st.title)+'" style="flex:1;min-width:160px"><button class="btn sm ghost" id="ttlb">Guardar título</button></div><div class="a-row" style="margin-top:8px"><a class="btn sm ghost" style="text-decoration:none" href="#pantalla" target="_blank">Abrir pantalla</a><button class="btn sm ghost" id="showqr">Ver QR</button><button class="btn sm ghost" id="robo" aria-pressed="'+(st.heist!==false)+'">😈 Robo de la copa: '+(st.heist!==false?'SÍ':'NO')+'</button><button class="btn sm ghost" id="carb" aria-pressed="'+(st.coal!==false)+'">⚫ Carbón al último: '+(st.coal!==false?'SÍ':'NO')+'</button><button class="btn sm ghost" id="chis">✏️ Chistes del duende</button><button class="btn sm ghost" id="copyl">Copiar link de votación</button><button class="btn sm ghost" id="logout">Salir</button></div></div>';
+  let h='<div class="a-bar"><div class="a-row"><a class="btn sm ghost a-link" href="'+esc(HOME)+'">← Premiaciones</a><h1 class="gold" style="font-size:34px;flex:1">Panel</h1><span class="pill">'+st.voters+' conectados</span></div><div class="a-row" style="margin-top:8px"><input id="ttl" value="'+esc(st.title)+'" style="flex:1;min-width:160px"><button class="btn sm ghost" id="ttlb">Guardar título</button></div><div class="a-row" style="margin-top:8px"><a class="btn sm ghost" style="text-decoration:none" href="#pantalla" target="_blank">Abrir pantalla</a><button class="btn sm ghost" id="showqr">Ver QR</button><button class="btn sm ghost" id="robo" aria-pressed="'+(st.heist!==false)+'">😈 Robo de la copa: '+(st.heist!==false?'SÍ':'NO')+'</button><button class="btn sm ghost" id="carb" aria-pressed="'+(st.coal!==false)+'">⚫ Carbón al último: '+(st.coal!==false?'SÍ':'NO')+'</button><button class="btn sm ghost" id="chis">✏️ Chistes del duende</button><button class="btn sm'+(st.finale?'':' ghost')+'" id="fin">🚂 '+(st.finale?'Cerrar la gran final':A.confirm==='fin'?'¿Mostrar la gran final? Tocá otra vez':'Gran final')+'</button><button class="btn sm ghost" id="copyl">Copiar link de votación</button><button class="btn sm ghost" id="logout">Salir</button></div></div>';
   st.cats.forEach((c,i)=>{
     const live=st.current===c.id&&c.status!=='pending';
     h+='<div class="ac'+(live?' live':'')+'"><div class="a-row"><h3 style="flex:1">'+(i+1)+'. '+esc(c.name)+'</h3><span class="st '+c.status+'">'+LBL[c.status]+'</span></div><div style="color:var(--mut);font-size:14px;margin-top:4px">'+esc(c.descr)+'</div>'+(c.tie1?'<div style="color:var(--gold);font-size:14px;margin-top:8px">⚠ Hay empate en el 1º lugar. Podés hacer una votación de desempate en vivo.</div>':'');
@@ -486,6 +535,7 @@ function renderAdmin(){
   $('#robo').onclick=()=>act('a_heist',{p_on:st.heist===false,p_ev:P_EV},st.heist===false?'Don Carbón se robará la copa':'Sin robo de la copa');
   $('#carb').onclick=()=>act('a_coal',{p_on:st.coal===false,p_ev:P_EV},st.coal===false?'El último recibirá carbón':'Sin carbón: el último conserva su regalo');
   $('#chis').onclick=openJokes;
+  $('#fin').onclick=()=>{if(st.finale)act('a_finale',{p_on:false,p_ev:P_EV},'Gran final cerrada');else if(A.confirm==='fin')act('a_finale',{p_on:true,p_ev:P_EV},'¡Que llegue el tren!');else{A.confirm='fin';A.key='';renderAdmin();}};
   $('#showqr').onclick=()=>openQr(st.code,st.title);
   $('#logout').onclick=logout;
   $('#addc').onclick=()=>openEdit(null);

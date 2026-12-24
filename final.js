@@ -1,0 +1,93 @@
+/* Gran final de #pantalla: villa navideña, tren de vapor y podio con quienes ganaron más medallas en la noche.
+   También suma las medallas para la vitrina de los teléfonos. */
+(function(){
+const PAIR=/\s(y|e|&)\s/i,NOBODY=/^(otr[oa]s?|ningun[oa]|nadie|todos)$/i;
+const INTRO=11200;
+const css=`
+#villa{inset:0;opacity:0;visibility:hidden;transition:opacity 1.2s,visibility 0s 1.2s}
+#villa.on{opacity:1;visibility:visible;transition:opacity 1.2s}
+body:not(.r-s) #villa{display:none}
+#villa .vbg{position:absolute;inset:0;width:100%;height:100%;transition:filter 1.4s}
+#villa.dim .vbg{filter:brightness(.5) saturate(.9)}
+#villa .vtrain{position:absolute;left:0;bottom:2.2vh;height:35vh;visibility:hidden}
+#villa .vtrain svg{height:100%;display:block;overflow:visible}
+#villa .wh{transform-box:fill-box;transform-origin:center;animation:vwh 1s linear infinite;animation-play-state:paused}
+#villa .go .wh{animation-play-state:running}
+@keyframes vwh{to{transform:rotate(1turn)}}
+#villa .pf{transform-box:fill-box;transform-origin:center;opacity:0;animation:vpf 2.4s ease-out infinite}
+@keyframes vpf{0%{opacity:0;transform:scale(.4)}15%{opacity:.8}100%{opacity:0;transform:translate(-110px,-130px) scale(3.6)}}
+#villa .mini{animation:vmini 30s linear 14s infinite both}
+@keyframes vmini{from{transform:translateX(-340px)}60%,to{transform:translateX(1800px)}}
+#villa .vw{animation:xfl 5s infinite}
+#villa .vl{animation:xbl 1.6s steps(1) infinite}
+.fin-t{padding-top:7vh}.fin-t h2{font-size:clamp(70px,11vw,210px)!important}
+.fin-t .d{color:#fff!important;text-shadow:0 2px 12px #06101d}
+#s.finale .s-main{justify-content:flex-start}
+`;
+const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
+
+const snow='#f1f8ff',C=['#ff4358','#3ddc84','#ffcf5c','#58b7ff','#ff8a3d'];
+const pine=(x,y,k,c='#1c5a49')=>`<g transform="translate(${x} ${y}) scale(${k})"><rect x="-5" y="-8" width="10" height="14" fill="#3a2a22"/>${[[0,32],[-24,26],[-46,19]].map(([t,w])=>`<path d="M${-w} ${t-6}L0 ${t-46}L${w} ${t-6}Z" fill="${c}"/><path d="M${-w*.5} ${t-25}L0 ${t-46}L${w*.5} ${t-25}Q${w*.2} ${t-18} 0 ${t-25}Q${-w*.2} ${t-18} ${-w*.5} ${t-25}Z" fill="${snow}"/>`).join('')}</g>`;
+// casa: x, suelo, ancho, alto, color, altura del techo
+function house(x,y,w,h,c,r,i){
+  const n=Math.max(1,Math.floor((w-14)/34)),fl=Math.max(1,Math.floor((h-34)/40));let s=`<g transform="translate(${x} ${y})"><rect x="${w*.7}" y="${-h-r*.85}" width="15" height="${r*.7}" fill="#6b3a33"/><rect x="${w*.7-3}" y="${-h-r*.85-5}" width="21" height="8" rx="3" fill="${snow}"/><circle class="xsmoke" cx="${w*.7+8}" cy="${-h-r*.85-10}" r="8" fill="#dfeaf1" style="animation-delay:${-i*.9}s"/><rect y="${-h}" width="${w}" height="${h}" fill="${c}"/><path d="M0 ${-h}L${w/2} ${-h-r+12}L${w} ${-h}Z" fill="${c}"/><path d="M-12 ${-h+7}L${w/2} ${-h-r}L${w+12} ${-h+7}L${w+5} ${-h+13}L${w/2} ${-h-r+17}L-5 ${-h+13}Z" fill="${snow}"/>`;
+  for(let f=0;f<fl;f++)for(let k=0;k<n;k++){const wx=(w-n*34)/2+k*34+7,wy=-h+12+f*40;s+=`<rect class="vw" x="${wx}" y="${wy}" width="20" height="24" rx="2" fill="#ffd878" style="animation-delay:${-(k+f*2+i)*.7}s"/><path d="M${wx+10} ${wy}v24M${wx} ${wy+12}h20" stroke="#5c3324" stroke-width="2"/><rect x="${wx-2}" y="${wy+23}" width="24" height="5" rx="2" fill="${snow}"/>`;}
+  s+=`<rect x="${w/2-10}" y="-29" width="20" height="29" rx="9" fill="#7a1626"/><circle cx="${w/2}" cy="-18" r="5" fill="none" stroke="#3ddc84" stroke-width="3"/>`;
+  for(let k=0;k*13<w;k++)s+=`<circle class="vl" cx="${k*13+4}" cy="${-h+17+(k%2)*3}" r="2.6" fill="${C[(k+i)%5]}" style="animation-delay:${-k*.3}s"/>`;
+  return s+'</g>';
+}
+const lamp=(x,y)=>`<g transform="translate(${x} ${y})"><circle cy="-92" r="46" fill="#ffd878" opacity=".16"/><path d="M0 0V-80" stroke="#1b2733" stroke-width="5"/><path d="M-9-80h18l-3-24H-6Z" fill="#ffe6a0"/><path d="M-12-102L0-114L12-102Z" fill="${snow}"/><path d="M-10-62Q0-52 10-62" stroke="#d3203c" stroke-width="5" fill="none"/></g>`;
+let arches='';for(let x=-20;x<1460;x+=74)arches+=`<path d="M${x} 540V446H${x+74}V540H${x+62}V490A25 25 0 0 0 ${x+12} 490V540Z" fill="#4a4a78"/>`;
+let tree='';for(let i=0;i<34;i++){const t=(i+1)/35,y=-250+t*236,w=12+t*84;tree+=`<circle class="vl" cx="${(Math.sin(i*2.4)*w*.82).toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="${C[i%5]}" style="animation-delay:${-i*.23}s"/>`;}
+const mini=`<g class="mini"><g transform="translate(0 446)"><circle class="pf" cx="104" cy="-34" r="6" fill="#fff"/><rect x="66" y="-20" width="44" height="14" rx="7" fill="#1f7a50"/><rect x="58" y="-30" width="18" height="24" fill="#d3203c"/><rect x="99" y="-32" width="7" height="13" fill="#222"/><path d="M112-14L190-32V8Z" fill="#ffe6a0" opacity=".35"/>${[0,1,2].map(i=>`<rect x="${-i*52+2}" y="-26" width="48" height="20" rx="3" fill="${i%2?'#1f7a50':'#a3142e'}"/>${[0,1,2].map(k=>`<rect x="${-i*52+8+k*14}" y="-21" width="9" height="8" fill="#ffd878"/>`).join('')}`).join('')}${[-94,-64,-42,-12,10,40,70,86,102].map(x=>`<circle cx="${x}" cy="-3" r="4" fill="#161c26"/>`).join('')}</g></g>`;
+const scene=()=>`<svg class="vbg" viewBox="0 0 1440 810" preserveAspectRatio="xMidYMax slice"><defs><linearGradient id="vsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1030"/><stop offset=".45" stop-color="#2b2a66"/><stop offset=".72" stop-color="#7a4f86"/><stop offset="1" stop-color="#d98a7a"/></linearGradient><radialGradient id="vgl"><stop offset="0" stop-color="#ffd878" stop-opacity=".55"/><stop offset="1" stop-color="#ffd878" stop-opacity="0"/></radialGradient></defs>
+<rect width="1440" height="810" fill="url(#vsky)"/>${Array.from({length:60},(_,i)=>`<circle cx="${(i*397)%1440}" cy="${(i*211)%330}" r="${1+i%3*.6}" fill="#fff" opacity="${.4+i%4*.15}"/>`).join('')}
+<g transform="translate(1296 236)"><circle r="130" fill="#fff3c8" opacity=".12"/><circle r="80" fill="#fff3c8"/><circle cx="-26" cy="-22" r="12" fill="#eedda0"/><circle cx="22" cy="20" r="18" fill="#eedda0"/></g>
+<path d="M0 470L150 300L250 390L420 230L590 400L720 300L880 420L1040 280L1210 420L1330 330L1440 420V600H0Z" fill="#3c3f78"/><path d="M150 300L108 348L140 340L158 360L182 336L196 341ZM420 230L364 297L400 285L424 312L450 284L482 292ZM720 300L672 339L706 334L726 352L752 330ZM1040 280L982 330L1024 318L1048 344L1076 314L1090 321ZM1330 330L1290 364L1322 358L1340 374L1362 356Z" fill="${snow}" opacity=".9"/>
+${arches}<rect x="-10" y="440" width="1460" height="9" fill="${snow}"/>${mini}
+<path d="M0 560Q300 490 700 535T1440 520V810H0Z" fill="#8c9fd0"/>${[30,96,300,520,640,985,1120,1300,1400].map((x,i)=>pine(x,560+i%3*8,.9+i%3*.2,'#27506a')).join('')}
+<ellipse cx="700" cy="660" rx="760" ry="170" fill="url(#vgl)"/>
+${[[20,664,120,92,'#8c3b3b',62],[158,672,96,128,'#3f6b7a',56],[272,664,134,84,'#a8693c',66],[424,672,104,118,'#5b4a86',60],[546,664,126,90,'#2f7a5c',62],[1010,664,118,92,'#a8693c',60],[1146,672,100,126,'#8c3b3b',58],[1262,664,140,88,'#3f6b7a',66]].map((a,i)=>house(...a,i)).join('')}
+<g transform="translate(700 668)"><rect y="-210" width="74" height="210" fill="#6a4356"/><path d="M-10-206L37-290L84-206Z" fill="${snow}"/><path d="M8-212L37-264L66-212Z" fill="#6a4356"/><circle cx="37" cy="-168" r="25" fill="#fff6d8" stroke="#ffcf5c" stroke-width="5"/><path d="M37-168V-186M37-168V-184" stroke="#222" stroke-width="4" stroke-linecap="round"/><path d="M37-168L34-180" stroke="#222" stroke-width="4" stroke-linecap="round"/><rect class="vw" x="26" y="-126" width="22" height="36" rx="11" fill="#ffd878"/><rect class="vw" x="26" y="-76" width="22" height="30" rx="3" fill="#ffd878"/><path d="M22 0V-26A15 15 0 0 1 52-26V0Z" fill="#7a1626"/></g>
+<g transform="translate(900 690)"><circle cy="-130" r="180" fill="url(#vgl)"/><rect x="-13" y="-26" width="26" height="34" fill="#4a2f22"/>${[[-20,104],[-78,84],[-134,64],[-186,42]].map(([y,w])=>`<path d="M${-w} ${y}Q0 ${y+20} ${w} ${y}L0 ${y-86}Z" fill="#17694a"/><path d="M${-w} ${y}Q0 ${y+20} ${w} ${y}L${w*.8} ${y-13}Q0 ${y+6} ${-w*.8} ${y-13}Z" fill="${snow}"/>`).join('')}${tree}<path d="M0-312l10 21 23 3-17 16 4 23-20-11-20 11 4-23-17-16 23-3Z" fill="#ffe27a"/></g>
+<path d="M0 676Q360 640 760 672T1440 664V810H0Z" fill="#dfeafa"/>${lamp(215,712)}${lamp(606,716)}${lamp(1080,712)}${lamp(1385,716)}
+<path d="M0 742Q500 724 900 742T1440 738V810H0Z" fill="#fff"/>${Array.from({length:49},(_,i)=>`<rect x="${i*30}" y="782" width="14" height="12" rx="2" fill="#6b4a36"/>`).join('')}<path d="M0 782H1440M0 790H1440" stroke="#56616e" stroke-width="4"/></svg>`;
+/* tren grande: va hacia la derecha, 1180 x 300 */
+const wheel=(x,r)=>`<g class="wh"><circle cx="${x}" cy="${290-r}" r="${r}" fill="#1a212c" stroke="#ffcf5c" stroke-width="5"/><path d="M${x-r+5} ${290-r}H${x+r-5}M${x} ${295-r-r}V285" stroke="#d3203c" stroke-width="5"/></g>`;
+const face=(x,c,h)=>`<circle cx="${x}" cy="150" r="15" fill="${c}"/><circle cx="${x-5}" cy="149" r="2"/><circle cx="${x+5}" cy="149" r="2"/><path d="M${x-5} 156Q${x} 161 ${x+5} 156" stroke="#7a2a20" stroke-width="2" fill="none"/><path d="M${x-15} 142Q${x} 112 ${x+15} 142Z" fill="${h}"/><circle cx="${x}" cy="124" r="5" fill="#fff"/>`;
+const wagon=(x,c,t,cs)=>`<g transform="translate(${x} 0)"><rect x="-22" y="238" width="30" height="9" fill="#333c48"/><rect x="4" y="96" width="336" height="154" rx="14" fill="${c}"/><path d="M-6 104Q172 58 350 104V90Q172 44-6 90Z" fill="${snow}"/><rect x="4" y="194" width="336" height="8" fill="#ffcf5c"/>${[0,1,2,3].map(i=>`<rect x="${24+i*78}" y="116" width="60" height="62" rx="8" fill="#ffe08a" stroke="#ffcf5c" stroke-width="4"/>`).join('')}${cs.map(([i,f,h])=>face(54+i*78,f,h)).join('')}<text x="172" y="234" text-anchor="middle" font-family="Bebas Neue,sans-serif" font-size="32" letter-spacing="4" fill="#fff3c8">${t}</text>${wheel(64,25)}${wheel(124,25)}${wheel(226,25)}${wheel(286,25)}</g>`;
+const train=`<svg viewBox="0 0 1180 300">${wagon(0,'#1f7a50','FAMILY AWARDS',[[0,'#f4c6a5','#d3203c'],[2,'#c68e63','#2f9a63'],[3,'#f4c6a5','#3b8fe0']])}${wagon(362,'#a3142e','GRAN FINAL',[[0,'#c68e63','#2f9a63'],[1,'#f4c6a5','#d3203c'],[3,'#f4c6a5','#e0a22e']])}
+<g transform="translate(724 0)">${[0,.6,1.2,1.8].map(d=>`<circle class="pf" cx="320" cy="40" r="22" fill="#fff" style="animation-delay:${-d}s"/>`).join('')}<path d="M432 142L820 60V270Z" fill="#ffe6a0" opacity=".28"/><rect x="-22" y="238" width="40" height="9" fill="#333c48"/><rect x="8" y="78" width="118" height="170" rx="8" fill="#a3142e"/><path d="M-6 84Q66 48 140 84V68Q66 32-6 68Z" fill="${snow}"/><rect x="28" y="102" width="76" height="60" rx="8" fill="#ffe08a" stroke="#ffcf5c" stroke-width="4"/>${face(66,'#c68e63','#2f9a63')}
+<rect x="120" y="120" width="270" height="108" rx="46" fill="#1f7a50"/><path d="M168 120V228M236 120V228" stroke="#ffcf5c" stroke-width="7"/><path d="M196 120V98A22 22 0 0 1 240 98V120Z" fill="#ffcf5c"/><path d="M296 124L304 60H338L346 124Z" fill="#232c38"/><rect x="294" y="48" width="54" height="16" rx="6" fill="#d3203c"/><path d="M130 122Q250 104 296 118V126H130Z" fill="${snow}"/>
+<circle cx="388" cy="174" r="50" fill="#232c38" stroke="#ffcf5c" stroke-width="6"/><circle cx="388" cy="174" r="33" fill="none" stroke="#2f9a63" stroke-width="15"/>${[0,1,2,3,4,5].map(i=>`<circle cx="${(388+33*Math.cos(i*1.05)).toFixed(1)}" cy="${(174+33*Math.sin(i*1.05)).toFixed(1)}" r="5" fill="#ff4358"/>`).join('')}<path d="M388 208l-18 16v-26ZM388 208l18 16v-26Z" fill="#d3203c"/><circle cx="420" cy="136" r="15" fill="#fff6d8" stroke="#ffcf5c" stroke-width="5"/><path d="M396 236H440L468 284H396Z" fill="#d3203c"/><rect x="8" y="228" width="400" height="20" fill="#232c38"/>${wheel(60,36)}${wheel(150,42)}${wheel(246,42)}${wheel(342,26)}</g></svg>`;
+
+let box=null,tr=null;
+function show(on){
+  const x=document.getElementById('xmas');if(!x)return;
+  if(on&&!box){box=document.createElement('div');box.id='villa';box.innerHTML=scene()+'<div class="vtrain">'+train+'</div>';x.insertBefore(box,x.querySelector('#xsnow'));tr=box.querySelector('.vtrain');box.offsetWidth;}
+  if(box){box.classList.toggle('on',!!on);if(!on)box.classList.remove('dim');}
+}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function ride(ok){ // entra, para en la estación y sigue su viaje
+  if(!tr){await wait(INTRO);return;}
+  const w=tr.getBoundingClientRect().width,mid=(innerWidth-w)/2+innerWidth*.02,X=x=>({transform:'translateX('+x+'px)'}),t0=Date.now();
+  await wait(900);if(!ok())return;
+  if(window.Sonido)Sonido.play('tren');
+  tr.style.visibility='visible';tr.classList.add('go');
+  await tr.animate([X(-w-60),X(mid)],{duration:4400,easing:'cubic-bezier(.2,.6,.3,1)',fill:'forwards'}).finished;tr.classList.remove('go');
+  await wait(2300);if(ok()){tr.classList.add('go');await tr.animate([X(mid),X(innerWidth+w*.4)],{duration:2900,easing:'cubic-bezier(.6,0,.8,.5)',fill:'forwards'}).finished;}
+  tr.classList.remove('go');tr.style.visibility='hidden';tr.getAnimations().forEach(a=>a.cancel());
+  await wait(Math.max(0,INTRO-(Date.now()-t0)));
+}
+/* Medallero: gana quien tiene más primeros lugares; si empatan, más segundos, terceros y votos. */
+function rank(list){
+  const m={};
+  (list||[]).forEach(c=>c.results.forEach(r=>{if(PAIR.test(r.name)||NOBODY.test(r.name))return;const p=m[r.name]=m[r.name]||{name:r.name,g:[0,0,0],v:0};p.v+=r.votes;if(r.rank<4)p.g[r.rank-1]++;}));
+  const same=(a,b)=>a.g.join()===b.g.join();
+  const l=Object.values(m).filter(p=>p.g[0]+p.g[1]+p.g[2]).sort((a,b)=>b.g[0]-a.g[0]||b.g[1]-a.g[1]||b.g[2]-a.g[2]||b.v-a.v||a.name.localeCompare(b.name));
+  return l.map((p,i)=>({rank:i+1,name:p.name,votes:p.v,tie:l.some(q=>q!==p&&same(p,q)),label:['🥇','🥈','🥉'].map((e,k)=>p.g[k]?e+p.g[k]:'').filter(Boolean).join(' ')}));
+}
+const top=l=>Math.min(8,l.length);
+window.Final={PAIR,NOBODY,INTRO,show,ride,rank,top,dim:()=>box&&box.classList.add('dim'),
+  total:(l,robo,carbon)=>INTRO+900+Podio.total(0,top(l),robo,carbon)};
+})();
