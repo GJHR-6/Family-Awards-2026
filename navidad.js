@@ -129,7 +129,7 @@ function size(){
   if(calm()){step(0);}
 }
 function santa(){
-  if(pass||mode()==='a'||calm()||document.hidden||document.querySelector('.stage'))return; // en el podio Santa llega en paracaídas
+  if(pass||mode()==='a'||calm()||document.hidden||document.querySelector('.stage,#gift'))return; // en el podio Santa llega en paracaídas
   const w=sled.offsetWidth;dir=-dir;
   const vh=document.getElementById('v').offsetHeight,low=mode()==='v'&&W<=900&&vh<H*.78; // en el teléfono pasa debajo de la tarjeta
   pass={t:0,w,dur:W>900?11:8,y:low?vh-10+H*.075:H*R(.13,.2),amp:H*(low?.015:R(.03,.06)),drop:[.25,.45,.66,.8].map(v=>v+R(-.05,.05))};
