@@ -153,8 +153,8 @@ const JOKES={
   roba:['¿Copa de oro? Perfecta para mi sopa recalentada.','Decomiso oficial por exceso de felicidad. Firme aquí.','¡Qué emotivo! Casi siento algo… ah no, era gastritis.','Tanta alegría me baja la presión. Me llevo la copa como medicina.','No es robo: es reciclaje de trofeos ajenos.'],
   devuelve:['¡Aaachú! Está llena de cariño. ¡Soy alérgico!','Puaj… huele a abrazo de tía. ¡Quédensela!','¡Me salieron ronchas navideñas! Ahí les va.','Pesa más que mi conciencia. Se las devuelvo.'],
   ultimo:['Este regalo sí me lo llevo. Te dejo carbón: sirve para el asado.','Cambio justo: yo regalo, vos carbón. Sin factura.','¡Último lugar, primer cliente! Carbón gratis.','No llorés: el carbón combina con todo.','Tu regalo se va de vacaciones conmigo.']};
-const lastJoke={};
-function joke(k){const l=JOKES[k];let i;do i=Math.floor(Math.random()*l.length);while(i===lastJoke[k]);lastJoke[k]=i;return l[i];}
+const lastJoke={};let mine={}; // mine: los que se escriben en el panel; si un momento no tiene, salen los originales
+function joke(k){const l=mine[k]&&mine[k].length?mine[k]:JOKES[k];let i;do i=Math.floor(Math.random()*l.length);while(i===lastJoke[k]&&l.length>1);lastJoke[k]=i;return l[i];}
 function say(g,k){const old=g.querySelector('.say');if(old)old.remove();const b=document.createElement('div');b.className='say';b.textContent=joke(k);g.appendChild(b);
   const q=b.getBoundingClientRect(),over=Math.max(0,q.right-innerWidth+16);if(over){b.style.marginLeft=-over+'px';b.style.setProperty('--t',34+over+'px');}
   anim(b,[{opacity:0,transform:'scale(.3)'},{opacity:1,transform:'scale(1.08)',offset:.7},{transform:'none'}],{duration:320});snd('hablar');return b;}
@@ -231,6 +231,6 @@ function update(c,instant,robo=true,carbon=true){
   for(let r=S.top;r>=1;r--)if(map[r]&&!S.seen.has(r)){S.seen.add(r);if(instant)still(r,map[r]);else S.q.push([r,map[r]]);}
   if(!instant)run();
 }
-window.Podio={ms,mount,update,stale:c=>!S||!S.box.isConnected||S.id!==c.id||S.top!==c.top||S.seen.size>c.reveal,
+window.Podio={JOKES,setJokes:j=>{mine=j||{};},ms,mount,update,stale:c=>!S||!S.box.isConnected||S.id!==c.id||S.top!==c.top||S.seen.size>c.reveal,
   total:(from,top,robo=true,carbon=true)=>{let t=0;for(let r=top-from;r>=1;r--)t+=ms(r,top,robo,carbon);return t;}};
 })();
