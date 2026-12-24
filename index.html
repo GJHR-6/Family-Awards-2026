@@ -53,6 +53,14 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--gold);outline-of
 .rk{display:flex;align-items:center;gap:12px;background:#120e1d;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px}
 .rk b{font-family:'Bebas Neue';font-size:30px;color:var(--gold);width:34px;text-align:center}
 .rk.w{border-color:var(--gold);background:linear-gradient(90deg,rgba(245,196,81,.22),rgba(245,196,81,.04))}
+.rk.yo{box-shadow:0 0 0 2px var(--gold)}
+.who{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 4px}.who .nom{margin:0;padding:14px;font-size:17px;line-height:1.15;min-height:62px}
+.win{text-align:center;border:2px solid var(--gold);border-radius:24px;padding:20px 16px 18px;margin:0 0 18px;background:radial-gradient(circle at 50% 28%,rgba(255,207,92,.32),rgba(12,22,38,.88) 70%);animation:wpop .7s cubic-bezier(.2,1.3,.4,1)}
+.win.low{border-color:var(--line);background:radial-gradient(circle at 50% 28%,rgba(120,200,255,.16),rgba(12,22,38,.88) 70%)}
+.win .ic{height:170px;transform-origin:50% 0;animation:wsw 2.6s ease-in-out infinite alternate}.win.low .ic{height:104px}.win .ic svg{height:100%;max-width:100%;overflow:visible}
+.win h3{font-family:'Bebas Neue';font-weight:400;font-size:52px;line-height:1;margin:10px 0 4px;color:var(--gold)}.win.low h3{font-size:38px}
+.win .yo{font-size:22px;font-weight:800}.win p{margin:6px 0 0;color:var(--mut);line-height:1.4}
+@keyframes wpop{from{opacity:0;transform:scale(.6)}}@keyframes wsw{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}
 .rk span{flex:1;font-weight:600}.rk i{font-style:normal;color:var(--mut);font-size:14px}
 
 /* screen */
@@ -148,7 +156,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 6px;letter-spa
 
 <script src="navidad.js?v=5"></script>
 <script src="sonidos.js?v=6"></script>
-<script src="podio.js?v=7"></script>
+<script src="podio.js?v=8"></script>
 <script src="regalo.js?v=1"></script>
 <script>
 const SB_URL='https://xfyfyemujjstoexybsup.supabase.co';
@@ -189,13 +197,18 @@ const onScroll=()=>document.body.classList.toggle('scrolled',scrollY>14);
 addEventListener('scroll',onScroll,{passive:true});
 
 /* ================= VOTANTE ================= */
-let V={num:null,state:null,key:'',picked:null,msg:'',busy:false};
-const NUM_KEY='premios_num'+(EV?'_'+EV:'');
+let V={num:null,me:null,ppl:null,sel:null,state:null,key:'',picked:null,msg:'',busy:false};
+/* Quién es cada teléfono. El nombre se queda aquí: a la base solo va un número al azar, así el voto sigue siendo anónimo. */
+const WHO_KEY='premios_quien'+(EV?'_'+EV:'');
+const who=()=>{try{return JSON.parse(store.get(WHO_KEY))||{};}catch(e){return {};}};
+const PAIR=/\s(y|e|&)\s/i,NOBODY=/^(otr[oa]s?|ningun[oa]|nadie|todos)$/i;
+const newNum=()=>{const a=crypto.getRandomValues(new Uint32Array(2));return String(1e11+(a[0]*4096+a[1]%4096)%9e11);};
+const isMe=n=>!!V.me&&(n===V.me.n||(V.me.p||[]).includes(n));
 const VOTE_PRE='premios_vote_'+(EV?EV+'_':'');
 const myKey=c=>VOTE_PRE+c.id+(c.epoch?'_'+c.epoch:'');
 const myPick=c=>{const x=store.get(myKey(c));return x?+x:null;};
 function startVoter(){
-  V.num=store.get(NUM_KEY);
+  const w=who();V.me=w.me||null;V.num=V.me?w.nums[V.me.n]:null;V.sel=null;
   V.key='';
   renderVoter();
   every(pollVoter,2000);
@@ -216,35 +229,65 @@ function holdBox(a,b){
   if(V.box)setTimeout(()=>{if(V.num&&V.state)renderVoter();},BOX_MS+30);
 }
 async function pollVoter(){
-  if(V.busy||(!V.num&&V.state))return;
-  try{const s=await rpc('p_state',{p_ev:P_EV});if(!V.busy){holdResults(V.state,s);holdBox(V.state,s);V.state=s;V.err='';document.title=s.title;}}
+  if(V.busy||(!V.num&&V.state&&V.ppl))return;
+  try{if(!V.num&&!V.ppl)V.ppl=await rpc('p_people',{p_ev:P_EV});const s=await rpc('p_state',{p_ev:P_EV});if(!V.busy){holdResults(V.state,s);holdBox(V.state,s);V.state=s;V.err='';document.title=s.title;}}
   catch(e){V.err=e.message;if(gone(e)){clearInterval(timer);V.key='gone';$('#v').innerHTML=vHead()+goneHtml();return;}}
   renderVoter();
 }
 addEventListener('visibilitychange',()=>{if(!document.hidden&&V.num&&!$('#v').classList.contains('hide'))pollVoter();});
 function vHead(t){return '<div class="brand"><small>En vivo</small><h1 class="gold">'+esc(t||'Premios')+'</h1></div>';}
+/* Paso 1: quién sos. Paso 2 (solo si hay parejas nominadas): si también sos parte de alguna. */
+function renderWho(root){
+  const ppl=V.ppl||[],solo=ppl.filter(n=>!PAIR.test(n)&&!NOBODY.test(n)),pairs=ppl.filter(n=>PAIR.test(n)),sel=V.sel;
+  const k='who'+JSON.stringify([ppl,sel,V.state.title]);if(V.key===k)return;V.key=k;
+  const nom=(n,i,on)=>'<button class="nom'+(on?' sel':'')+'" data-i="'+i+'"><span>'+esc(n)+'</span>'+(sel?'<span class="tick">✔</span>':'')+'</button>';
+  let h=vHead(V.state.title)+'<div class="card">';
+  if(!sel)h+='<h2 style="font-size:38px" class="gold">¿Quién eres?</h2><p>Elige la persona a la que representas. Aquí te va a llegar tu premio cuando salgan los resultados.</p><div class="who">'+solo.map((n,i)=>nom(n,i)).join('')+'</div><button class="btn ghost" id="guest" style="width:100%;margin-top:10px">No estoy en la lista, solo vengo a votar</button>';
+  else h+='<h2 style="font-size:38px" class="gold">Hola, '+esc(sel.n)+'</h2>'+(pairs.length?'<p>¿También eres parte de alguna de estas parejas? Márcala para recibir ese premio. Si no, solo toca Entrar.</p><div class="who" style="grid-template-columns:1fr">'+pairs.map((n,i)=>nom(n,i,sel.p.includes(n))).join('')+'</div>':'<p>Aquí te va a llegar tu premio.</p>')+'<div class="a-row" style="margin-top:12px"><button class="btn" id="go" style="flex:1">Entrar</button><button class="btn ghost" id="back">No soy yo</button></div>';
+  h+='<div class="err" id="e"></div><p class="note"><b style="color:var(--text)">Tu voto es anónimo:</b> tu nombre se queda en este teléfono y el panel nunca muestra quién votó por quién.</p></div>';
+  root.innerHTML=h;scrollTo(0,0);
+  const enter=async me=>{
+    root.querySelectorAll('button').forEach(b=>b.disabled=true);
+    const w=who();w.nums=w.nums||{};const num=w.nums[me.n]||newNum();
+    try{await rpc('p_join',{p_num:num,p_ev:P_EV});w.nums[me.n]=num;w.me=me;store.set(WHO_KEY,JSON.stringify(w));V.me=me;V.num=num;V.sel=null;V.key='';V.state=null;renderVoter();every(pollVoter,2000);}
+    catch(e){$('#e').textContent=e.message;root.querySelectorAll('button').forEach(b=>b.disabled=false);}
+  };
+  root.querySelectorAll('.nom').forEach(b=>b.onclick=()=>{
+    if(!sel)V.sel={n:solo[+b.dataset.i],p:[]};
+    else{const n=pairs[+b.dataset.i];V.sel={n:sel.n,p:sel.p.includes(n)?sel.p.filter(x=>x!==n):sel.p.concat(n)};}
+    renderVoter();
+  });
+  if(!sel)$('#guest').onclick=()=>enter({n:'',p:[]});
+  else{$('#go').onclick=()=>enter(sel);$('#back').onclick=()=>{V.sel=null;renderVoter();};}
+}
+/* El premio de este teléfono en la categoría que se acaba de revelar */
+const medal=r=>{const [a,b,d]=[,['#ffcf5c','#e0a22e','#7a4d00'],['#e6edf3','#a3b4c3','#45535f'],['#e8a56b','#b06a35','#5a2f10']][r];return '<svg viewBox="0 0 120 170"><path d="M28 0h26l14 66-22 10Z" fill="#d3203c"/><path d="M92 0H66L52 66l22 10Z" fill="#2f9a63"/><circle cx="60" cy="114" r="52" fill="'+b+'"/><circle cx="60" cy="114" r="43" fill="'+a+'"/><circle cx="60" cy="114" r="36" fill="none" stroke="'+b+'" stroke-width="3" stroke-dasharray="4 5"/><text x="60" y="137" text-anchor="middle" font-family="Bebas Neue,sans-serif" font-size="66" fill="'+d+'">'+r+'</text></svg>';};
+function prizeHtml(c,st){
+  const mine=c.nominees.filter(n=>isMe(n.name)).map(n=>n.name);let h='';
+  mine.forEach(n=>{
+    const x=c.results.find(r=>r.name===n),r=x&&x.rank,coal=x&&r===c.top&&c.top>1&&st.coal!==false;
+    const ic=!x?Podio.ART.treat(1):r<4?medal(r):coal?Podio.ART.coal:Podio.ART.treat(r);
+    const t=!x?'¡Gracias por participar!':r===1?'¡Primer lugar!':r===2?'¡Segundo lugar!':r===3?'¡Tercer lugar!':r+'.º lugar';
+    const sub=!x?'Esta vez no entraste al top '+c.top+', pero te ganaste un dulce.':r===1?'¡Este premio es tuyo!':coal?(r<4?'Te llevas la medalla… y también el carbón.':'Don Carbón se llevó tu regalo y te dejó carbón.'):r<4?'¡Al podio! Esta medalla es tuya.':'Te ganaste un premio de consolación.';
+    h+='<div class="win'+(r<4?'':' low')+'"><div class="ic">'+ic+'</div><h3>'+t+'</h3><div class="yo">'+esc(n)+'</div><p>'+sub+(x?'<br>'+x.votes+' voto'+(x.votes===1?'':'s')+(x.tie?' · empate':''):'')+'</p></div>';
+  });
+  return h;
+}
+function cheer(c){
+  const k=c.id+'_'+c.epoch;if(V.fx===k)return;V.fx=k;
+  const x=c.results.filter(r=>r.rank<4&&isMe(r.name)).sort((a,b)=>a.rank-b.rank)[0];
+  if(x&&window.confetti)confetti({particleCount:x.rank===1?160:70,spread:90,startVelocity:38,origin:{y:.35},colors:['#ffcf5c','#e0344f','#2fb36d','#fff']});
+}
 function renderVoter(){
   const root=$('#v');
   if(!V.state){const k='load'+(V.err||'');if(V.key!==k){V.key=k;root.innerHTML=vHead()+'<div class="wait"><span class="pulse"></span><span class="pulse"></span><span class="pulse"></span><div class="err">'+esc(V.err||'')+'</div></div>';}return;}
-  if(!V.num){
-    const k='login';if(V.key===k)return;V.key=k;
-    root.innerHTML=vHead(V.state.title)+'<div class="card"><h2 style="font-size:32px">Entrá a la votación</h2><p>Inventá un número de 4 o más dígitos que nadie sepa. No uses tu teléfono. Solo sirve para que cada persona vote una vez.</p><p><b style="color:var(--text)">Tu voto es anónimo:</b> el panel nunca muestra quién votó por quién. Usá siempre el mismo número.</p><label for="num">Tu número</label><input id="num" inputmode="numeric" autocomplete="off" placeholder="Ej: 482913" maxlength="20"><div class="err" id="e"></div><button class="btn" id="go" style="width:100%;margin-top:6px">Entrar</button></div>';
-    const go=async()=>{
-      const v=$('#num').value.replace(/\D/g,'');
-      if(v.length<4||v.length>15){$('#e').textContent=ERR.numero_invalido;return;}
-      $('#go').disabled=true;
-      try{await rpc('p_join',{p_num:v,p_ev:P_EV});store.set(NUM_KEY,v);V.num=v;V.key='';V.state=null;renderVoter();every(pollVoter,2000);}
-      catch(e){$('#e').textContent=e.message;$('#go').disabled=false;}
-    };
-    $('#go').onclick=go;$('#num').onkeydown=e=>{if(e.key==='Enter')go();};
-    return;
-  }
+  if(!V.num){renderWho(root);return;}
   const st=V.state;
   const c=st.cur;
   const mine=c?myPick(c):null;
   const sig=JSON.stringify([st.title,c&&[c.id,c.status,mine,c.reveal,c.results,c.nominees],V.picked,V.msg,V.err,Date.now()<(V.hold||0),Date.now()<(V.box||0)]);
   if(sig===V.key)return;V.key=sig;
-  let h=vHead(st.title);
+  let h=vHead(st.title),prize=false;
   if(!c||c.status==='pending'){
     h+='<div class="card wait"><h2>Esperando la siguiente nominación</h2><p style="margin:16px 0"><span class="pulse"></span><span class="pulse"></span><span class="pulse"></span></p><p>Mirá la pantalla. Cuando abran la votación, aparece aquí.</p></div>';
   }else if(c.status==='voting'&&Date.now()<(V.box||0)){
@@ -260,13 +303,13 @@ function renderVoter(){
   }else{
     h+='<h2 class="cat-h gold">'+esc(c.name)+'</h2><p class="cat-d">Top '+c.top+'</p>';
     if(c.reveal<c.top||Date.now()<(V.hold||0))h+='<div class="card wait"><h2>Mirá la pantalla</h2><p style="margin-top:12px">Los resultados se revelan en vivo.</p></div>';
-    else c.results.slice().sort((a,b)=>a.rank-b.rank).forEach(r=>{h+='<div class="rk'+(r.rank===1?' w':'')+'"><b>'+(['','🥇','🥈','🥉'][r.rank]||r.rank)+'</b><span>'+esc(r.name)+(r.rank===c.top&&c.top>1&&st.coal!==false?' · ⚫ carbón':r.rank>3?' 🍬':'')+(r.tie?' · empate':'')+'</span><i>'+r.votes+' voto'+(r.votes===1?'':'s')+'</i></div>';});
+    else{prize=true;h+=prizeHtml(c,st);c.results.slice().sort((a,b)=>a.rank-b.rank).forEach(r=>{h+='<div class="rk'+(r.rank===1?' w':'')+(isMe(r.name)?' yo':'')+'"><b>'+(['','🥇','🥈','🥉'][r.rank]||r.rank)+'</b><span>'+esc(r.name)+(r.rank===c.top&&c.top>1&&st.coal!==false?' · ⚫ carbón':r.rank>3?' 🍬':'')+(r.tie?' · empate':'')+'</span><i>'+r.votes+' voto'+(r.votes===1?'':'s')+'</i></div>';});}
   }
   if(V.err)h+='<div class="err" style="text-align:center">'+esc(V.err)+'</div>';
-  h+='<p class="note" style="margin-top:26px"><a href="#" id="out" style="color:var(--mut)">Cambiar de número</a></p>';
-  root.innerHTML=h;
+  h+='<p class="note" style="margin-top:26px"><a href="#" id="out" style="color:var(--mut)">'+(V.me.n?'Eres '+esc(V.me.n)+' · ':'')+'Cambiar de persona</a></p>';
+  root.innerHTML=h;if(prize)cheer(c);
   root.querySelectorAll('.nom').forEach(b=>b.onclick=()=>castVote(+b.dataset.id));
-  const o=$('#out');if(o)o.onclick=e=>{e.preventDefault();store.del(NUM_KEY);try{Object.keys(localStorage).filter(k=>k.indexOf(VOTE_PRE)===0).forEach(k=>localStorage.removeItem(k));}catch(_){}V.num=null;V.picked=null;V.msg='';V.key='';renderVoter();};
+  const o=$('#out');if(o)o.onclick=e=>{e.preventDefault();const w=who();w.me=null;store.set(WHO_KEY,JSON.stringify(w));V.me=null;V.ppl=null;V.sel=null;try{Object.keys(localStorage).filter(k=>k.indexOf(VOTE_PRE)===0).forEach(k=>localStorage.removeItem(k));}catch(_){}V.num=null;V.state=null;V.picked=null;V.msg='';V.key='';renderVoter();pollVoter();};
 }
 async function castVote(id){
   const c=V.state&&V.state.cur;if(!c||c.status!=='voting'||V.busy)return;
@@ -296,7 +339,7 @@ function renderScreen(){
   let h='<div class="s-top"><h1 class="gold">'+esc(st.title)+'</h1><div class="s-live"><span class="dot"></span> <span id="vc">'+vcount(st)+'</span></div></div><div class="s-main">';
   let qrWhere=null;
   if(!c||c.status==='pending'){
-    h+='<div class="s-lobby"><div class="s-left"><h2>Entrá y<br><span class="gold">votá</span></h2><p>Escaneá el QR, poné un número y votá. Tu voto es anónimo.</p><div class="esc"><div class="esc-track"><div class="chips">'+st.cats.map(k=>'<span class="chip'+(k.status==='revealed'?' done':'')+'">'+(k.status==='revealed'?'✔ ':'')+esc(k.name)+'</span>').join('')+'</div></div></div></div><div><div class="qrbox" id="qrbig"></div><div class="url">'+esc(linkOf(st.code))+'</div></div></div>';
+    h+='<div class="s-lobby"><div class="s-left"><h2>Entrá y<br><span class="gold">votá</span></h2><p>Escaneá el QR, elegí quién sos y votá. Tu voto es anónimo.</p><div class="esc"><div class="esc-track"><div class="chips">'+st.cats.map(k=>'<span class="chip'+(k.status==='revealed'?' done':'')+'">'+(k.status==='revealed'?'✔ ':'')+esc(k.name)+'</span>').join('')+'</div></div></div></div><div><div class="qrbox" id="qrbig"></div><div class="url">'+esc(linkOf(st.code))+'</div></div></div>';
     qrWhere='#qrbig';
   }else if(c.status==='voting'){
     const pct=st.voters?Math.min(100,Math.round(c.total*100/st.voters)):0;

@@ -231,6 +231,6 @@ function update(c,instant,robo=true,carbon=true){
   for(let r=S.top;r>=1;r--)if(map[r]&&!S.seen.has(r)){S.seen.add(r);if(instant)still(r,map[r]);else S.q.push([r,map[r]]);}
   if(!instant)run();
 }
-window.Podio={JOKES,setJokes:j=>{mine=j||{};},ms,mount,update,stale:c=>!S||!S.box.isConnected||S.id!==c.id||S.top!==c.top||S.seen.size>c.reveal,
+window.Podio={JOKES,ART:{coal,treat:r=>TREAT[r%4]},setJokes:j=>{mine=j||{};},ms,mount,update,stale:c=>!S||!S.box.isConnected||S.id!==c.id||S.top!==c.top||S.seen.size>c.reveal,
   total:(from,top,robo=true,carbon=true)=>{let t=0;for(let r=top-from;r>=1;r--)t+=ms(r,top,robo,carbon);return t;}};
 })();
