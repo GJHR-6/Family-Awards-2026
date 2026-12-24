@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Valopaja Awards</title>
+<title>Family Awards 2026</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Exo+2:wght@400;600;800&display=swap" rel="stylesheet">
@@ -175,7 +175,7 @@ function renderVoter(){
   const root=$('#v');
   if(!V.num){
     const k='login';if(V.key===k)return;V.key=k;
-    root.innerHTML=vHead('Valopaja Awards')+'<div class="card"><h2 style="font-size:32px">Entrá a la votación</h2><p>Inventá un número de 4 o más dígitos que nadie sepa. No uses tu teléfono. Solo sirve para que cada persona vote una vez.</p><p><b style="color:var(--text)">Tu voto es anónimo:</b> el panel nunca muestra quién votó por quién. Usá siempre el mismo número.</p><label for="num">Tu número</label><input id="num" inputmode="numeric" autocomplete="off" placeholder="Ej: 482913" maxlength="20"><div class="err" id="e"></div><button class="btn" id="go" style="width:100%;margin-top:6px">Entrar</button></div>';
+    root.innerHTML=vHead('Family Awards 2026')+'<div class="card"><h2 style="font-size:32px">Entrá a la votación</h2><p>Inventá un número de 4 o más dígitos que nadie sepa. No uses tu teléfono. Solo sirve para que cada persona vote una vez.</p><p><b style="color:var(--text)">Tu voto es anónimo:</b> el panel nunca muestra quién votó por quién. Usá siempre el mismo número.</p><label for="num">Tu número</label><input id="num" inputmode="numeric" autocomplete="off" placeholder="Ej: 482913" maxlength="20"><div class="err" id="e"></div><button class="btn" id="go" style="width:100%;margin-top:6px">Entrar</button></div>';
     const go=async()=>{
       const v=$('#num').value.replace(/\D/g,'');
       if(v.length<4||v.length>15){$('#e').textContent=ERR.numero_invalido;return;}
