@@ -41,6 +41,13 @@ const css=`
 .plist .loot,.plist .coal{position:absolute;right:1.4vw;bottom:calc(100% - .5vh);margin:0}
 .plist .coal{height:6.4vh;right:.4vw;bottom:calc(100% - .7vh)}
 .pc>.pcoal{position:absolute;z-index:4;bottom:.4vh;height:7vh;margin:0}.p3>.pcoal{left:-1vw}.p2>.pcoal{right:-.4vw}
+.c-heist{left:calc(50% + 9vh);bottom:41vh;height:16vh}
+.c-heist::before{content:'';position:absolute;left:50%;bottom:88%;width:.7vh;height:100vh;margin-left:-.35vh;background:repeating-linear-gradient(-35deg,#c9a26b 0 6px,#8d6a3c 6px 12px);border-radius:4px}
+.c-heist .grab{position:absolute;left:-7vh;bottom:1vh;width:9vh;height:9vh}
+.say{position:absolute;z-index:6;width:max-content;max-width:min(30vw,54vh);background:#fffaf0;color:#1c1526;border:3px solid #6d5791;border-radius:20px;padding:1.3vh 1.3vw;font-weight:800;font-size:min(1.6vw,3.2vh);line-height:1.2;text-align:left;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.say::after{content:'';position:absolute;width:18px;height:18px;background:#fffaf0;border:solid #6d5791;border-width:0 3px 3px 0;transform:rotate(45deg);bottom:-11px;left:var(--t,34px)}
+.c-heist .say{left:55%;bottom:96%}.c-gob .say{right:0;bottom:104%}.c-gob .say::after{left:auto;right:42px}
+.p2>.c-gob .say{right:auto;left:0}.p2>.c-gob .say::after{right:auto;left:42px}
 .treat{height:4.4vh;flex:none}.treat svg{height:100%;display:block;overflow:visible}html:not(.navidad) .treat{display:none}
 html:has(#s.res) .xmoon{opacity:.22;box-shadow:none}
 .held{position:absolute;height:4.4vh;left:-1vh;bottom:4vh;visibility:hidden}.held svg{height:100%}
@@ -92,14 +99,14 @@ const xm=()=>document.documentElement.classList.contains('navidad');
 const snd=(n,a)=>{try{if(window.Sonido)Sonido.play(n,a);}catch(e){}};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const anim=(el,k,o)=>el.animate(k,Object.assign({fill:'backwards',easing:'ease-out'},o));
-const ms=(r,top)=>{if(!xm())return r<4?1500:900;return r===1?6400+(top>1?6200:0):r<4?4200:900;}; // al final entra Don Carbón
+const ms=(r,top)=>{if(!xm())return r<4?1500:900;return r===1?6400+(top>1?17800:0):r<4?4200:900;}; // al final entra Don Carbón
 const votes=v=>v+' voto'+(v===1?'':'s');
 let S=null;
 function mount(box,c){
   const t=c.top,gb='<div class="cast c-gob"><div class="held">'+gift+'</div>'+gob+'</div>';
   const col=r=>'<div class="pc p'+r+'" data-r="'+r+'"><div class="ptop"><div class="prize">'+CUP[r]+'</div><div class="pname no">· · ·</div></div>'+
     '<div class="pbase"><b>'+r+'</b><span class="pv"></span></div>'+
-    (r===3?'<div class="cast c-elf"><div>'+elf('#2f9a63','#1d6e46','#f4c6a5')+'</div><div>'+elf('#d3203c','#8f1027','#c68e63')+'</div><div class="carry">'+CUP[3]+'</div></div>':r===2?'<div class="cast c-deer"><div style="height:100%">'+deer+'</div><div class="carry">'+CUP[2]+'</div></div>':'<div class="cast c-santa">'+santa+'<div class="carry">'+CUP[1]+'</div></div>')+
+    (r===3?'<div class="cast c-elf"><div>'+elf('#2f9a63','#1d6e46','#f4c6a5')+'</div><div>'+elf('#d3203c','#8f1027','#c68e63')+'</div><div class="carry">'+CUP[3]+'</div></div>':r===2?'<div class="cast c-deer"><div style="height:100%">'+deer+'</div><div class="carry">'+CUP[2]+'</div></div>':'<div class="cast c-santa">'+santa+'<div class="carry">'+CUP[1]+'</div></div><div class="cast c-heist"><div class="grab"></div>'+gob+'</div>')+
     (r===t&&r>1?gb:'')+'</div>';
   let list='';
   for(let r=4;r<=t;r++){const row='<div class="row empty" data-r="'+r+'"><div class="n">'+r+'</div><div class="nm">· · ·</div><div class="vt"></div></div>';list+=r===t?'<div class="lastw">'+row+gb+'</div>':row;}
@@ -130,6 +137,34 @@ function goblinEnd(r){
   const c=document.createElement('span');c.className=r<4?'pcoal coal':'coal';c.innerHTML=coal;
   (r<4?e:e.querySelector('.nm')).appendChild(c);return{g,c};
 }
+/* ---- el número de Don Carbón: chistes propios, se elige uno al azar sin repetir el anterior ---- */
+const JOKES={
+  roba:['¿Copa de oro? Perfecta para mi sopa recalentada.','Decomiso oficial por exceso de felicidad. Firme aquí.','¡Qué emotivo! Casi siento algo… ah no, era gastritis.','Tanta alegría me baja la presión. Me llevo la copa como medicina.','No es robo: es reciclaje de trofeos ajenos.'],
+  devuelve:['¡Aaachú! Está llena de cariño. ¡Soy alérgico!','Puaj… huele a abrazo de tía. ¡Quédensela!','¡Me salieron ronchas navideñas! Ahí les va.','Pesa más que mi conciencia. Se las devuelvo.'],
+  ultimo:['Este regalo sí me lo llevo. Te dejo carbón: sirve para el asado.','Cambio justo: yo regalo, vos carbón. Sin factura.','¡Último lugar, primer cliente! Carbón gratis.','No llorés: el carbón combina con todo.','Tu regalo se va de vacaciones conmigo.']};
+const lastJoke={};
+function joke(k){const l=JOKES[k];let i;do i=Math.floor(Math.random()*l.length);while(i===lastJoke[k]);lastJoke[k]=i;return l[i];}
+function say(g,k){const old=g.querySelector('.say');if(old)old.remove();const b=document.createElement('div');b.className='say';b.textContent=joke(k);g.appendChild(b);
+  const q=b.getBoundingClientRect(),over=Math.max(0,q.right-innerWidth+16);if(over){b.style.marginLeft=-over+'px';b.style.setProperty('--t',34+over+'px');}
+  anim(b,[{opacity:0,transform:'scale(.3)'},{opacity:1,transform:'scale(1.08)',offset:.7},{transform:'none'}],{duration:320});snd('hablar');return b;}
+async function heist(me){
+  const ok=()=>me===S&&me.box.isConnected,e=el(1),g=e.querySelector('.c-heist'),prize=e.querySelector('.prize');
+  g.classList.add('on');snd('cuerda');
+  await anim(g,[{transform:'translateY(-90vh) rotate(5deg)'},{transform:'translateY(5vh) rotate(-3deg)',offset:.75},{transform:'none'}],{duration:1000}).finished;if(!ok())return;
+  let b=say(g,'roba');await wait(2700);if(!ok())return;
+  const p=prize.getBoundingClientRect(),h=g.querySelector('.grab').getBoundingClientRect(),to=`translate(${h.left+h.width/2-p.left-p.width/2}px,${h.top+h.height/2-p.top-p.height/2}px)`;
+  snd('robo');g.classList.add('laugh');
+  const held=anim(prize,[{transform:'none'},{transform:to+' rotate(-14deg) scale(.8)'}],{duration:500,fill:'both'});await held.finished;if(!ok())return;
+  b.remove();snd('risa');await wait(1300);if(!ok())return;
+  g.classList.remove('laugh');snd('achu');
+  anim(g,[{transform:'none'},{transform:'rotate(-9deg) scale(1.05,.95)',offset:.6},{transform:'rotate(13deg)',offset:.72},{transform:'none'}],{duration:900});await wait(620);if(!ok())return;
+  b=say(g,'devuelve');
+  held.cancel();anim(prize,[{transform:to+' rotate(-14deg) scale(.8)'},{transform:'translateY(-13vh) rotate(190deg) scale(1.1)',offset:.55},{transform:'rotate(360deg)'}],{duration:900,easing:'ease-in-out'});snd('lanzar');
+  await wait(900);if(!ok())return;snd('regalo');pop(prize,40);
+  await wait(1700);if(!ok())return;b.remove();snd('cuerda');
+  await anim(g,[{transform:'none'},{transform:'translateY(3vh)',offset:.25},{transform:'translateY(-95vh)'}],{duration:800,easing:'ease-in'}).finished;
+  g.classList.remove('on');
+}
 async function goblin(r){
   const e=el(r),g=(r<4?e:e.parentNode).querySelector('.c-gob'),side=r===2?-1:1;
   const loot=e.querySelector('.loot')||giveLoot(r);
@@ -140,7 +175,7 @@ async function goblin(r){
   const a=loot.getBoundingClientRect(),b=g.querySelector('.held').getBoundingClientRect();
   await anim(loot,[{transform:'none'},{transform:`translate(${(b.left-a.left)*.5}px,${(b.top-a.top)*.5-50}px) rotate(-160deg)`},{transform:`translate(${b.left-a.left}px,${b.top-a.top}px) rotate(-360deg)`}],{duration:650}).finished;
   loot.remove();
-  const x=goblinEnd(r);if(x){snd('carbon');await toss(x.c,g,750);snd('risa');}
+  const x=goblinEnd(r);if(x){snd('carbon');await toss(x.c,g,750);const b=say(g,'ultimo');await wait(2900);b.remove();snd('risa');}
 }
 const DOOR={3:['translateX(55vw)','none'],2:['translateX(-60vw)','none'],1:['translateY(-95vh) rotate(-7deg)','none']};
 async function award(r,d){
@@ -171,7 +206,7 @@ async function run(){
       else{snd('fila',r);anim(text(r,d),[{opacity:0,transform:'translateY(40px) scale(.94)'},{opacity:1,transform:'none'}],{duration:600});}
       if(me===S){const x=consol(r);if(x){slam(x);if(r===me.top)snd('regalo');}}
       if(me!==S)return;
-      if(xm()&&r===1&&me.top>1){await wait(2600);if(me===S&&me.box.isConnected)await goblin(me.top);}
+      if(xm()&&r===1&&me.top>1){await wait(2600);if(me===S&&me.box.isConnected)await heist(me);if(me===S&&me.box.isConnected)await goblin(me.top);}
     }catch(e){if(me===S&&me.box.isConnected)console.error(e);}
     await wait(Math.max(250,ms(r,me.top)-(Date.now()-t0)));
   }

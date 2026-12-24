@@ -32,6 +32,9 @@ function kit(cx,out){
       [[.5,.3],[.86,.22],[1.12,.42]].forEach(([x,d],k)=>{noise(t+x,d,'bandpass',1700+k*500,.26,{a:.03,to:4200,q:.7});for(let u=0;u<d;u+=.014+Math.random()*.016)noise(t+x+u,.018,'highpass',2200+Math.random()*3500,.16+Math.random()*.26);});
       osc('sine',t+1.62,.13,210,.45,{to:720});thump(t+1.64,.28);
       [72,76,79,84,88,91,96].forEach((m,i)=>bell(t+1.74+i*.06,m,.12,1.2));chord(t+2.16,[60,67,72,76],.95,.05);noise(t+1.74,1.1,'highpass',6500,.07,{a:.12});},
+    hablar:t=>{for(let i=0,u=0;i<11;i++){const d=.08+Math.random()*.07;voice(t+u,215+Math.random()*90,d,520+Math.random()*350,1300+Math.random()*700,.2,190+Math.random()*60);u+=d+.03+(i===5?.16:0);}},
+    achu:t=>{voice(t,240,.5,700,1200,.2,420);noise(t+.56,.35,'bandpass',2600,.5,{to:700,q:.6});voice(t+.56,380,.22,400,900,.25,170);},
+    cuerda:t=>{osc('sine',t,.75,900,.12,{to:260,vib:8});for(let i=0;i<7;i++)noise(t+i*.1,.05,'bandpass',500+i*60,.14,{q:4});},
     paquete:t=>{osc('sine',t,.7,1500,.05,{a:.05,to:620,vib:7});bell(t+.05,91,.04,.5);},
     fila:(t,r=5)=>{const m=[84,81,79,76,72][Math.min(4,Math.max(0,r-4))];osc('triangle',t,.3,N(m),.24);bell(t+.05,m+12,.07,.6);},
     regalo:t=>[79,83,86,91].forEach((m,i)=>bell(t+i*.07,m,.1,.5)),
