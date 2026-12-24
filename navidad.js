@@ -33,6 +33,7 @@ body{background:none}
 @keyframes xwave{from{transform:rotate(-14deg)}to{transform:rotate(24deg)}}
 .xnose{animation:xno .7s ease-in-out infinite alternate}
 @keyframes xno{from{opacity:.25}to{opacity:.85}}
+body.r-a .xmoon{display:none}
 body.r-a .xlights,body.r-a .xland{opacity:.35}
 @media (max-width:900px){.xmoon{left:66%;top:62%}}
 /* interfaz */
@@ -65,7 +66,6 @@ input,textarea,select{background:#081827}
 .row.empty .nm{color:#54758f}
 .row.on{background:linear-gradient(90deg,rgba(20,96,62,.94),rgba(10,42,48,.9));border-color:#3aa56d}
 .row.first{background:linear-gradient(90deg,#a3142e,#5a1230);border-color:var(--gold)}
-.a-bar{background:rgba(6,16,29,.94)}
 .modal>div{background:#0d2136}.toast{background:#8f1027}
 .s-cat .d,.s-lobby p,.s-live,.prog p,.note,.cat-d{text-shadow:0 1px 6px #06101d}
 .brand h1,.s-top h1{position:relative;display:inline-block}
