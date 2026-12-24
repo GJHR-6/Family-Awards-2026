@@ -65,7 +65,7 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--gold);outline-of
 .vit h3{font-family:'Bebas Neue';font-weight:400;font-size:32px;line-height:1;color:var(--gold);text-align:center;margin:0}
 .vit>p{text-align:center;margin:8px 0 0;color:var(--mut);line-height:1.4}.vit .tot{font-size:18px;font-weight:700;color:var(--text)}
 .vit .gr{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 8px;margin-top:14px}.vit .gr div{text-align:center;font-size:11.5px;line-height:1.2;overflow-wrap:anywhere;border-bottom:3px solid #8a5a34;padding-bottom:7px}.vit .gr svg{height:74px;display:block;margin:0 auto 5px}
-.elfs{display:flex;flex-direction:column;gap:8px;margin:14px 0}.elfs>div{display:flex;align-items:center;gap:8px}.elfs .velf{height:58px;width:44px;flex:none}.elfs span{flex:1;font-weight:700;line-height:1.15}.elfs .btn[aria-pressed=true]{background:var(--gold);color:#2b1a00;border-color:var(--gold)}
+.elfs{display:flex;flex-direction:column;gap:8px;margin:14px 0}.elfs>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--line)}.elfs .velf{height:58px;width:44px;flex:none}.elfs span{flex:1 1 120px;font-weight:700;line-height:1.15}.elfs .btn[aria-pressed=true]{background:var(--gold);color:#2b1a00;border-color:var(--gold)}
 .rk span{flex:1;font-weight:600}.rk i{font-style:normal;color:var(--mut);font-size:14px}
 
 /* screen */
@@ -162,7 +162,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 6px;letter-spa
 <script src="navidad.js?v=5"></script>
 <script src="sonidos.js?v=8"></script>
 <script src="podio.js?v=10"></script>
-<script src="final.js?v=3"></script>
+<script src="final.js?v=4"></script>
 <script src="regalo.js?v=1"></script>
 <script>
 const SB_URL='https://xfyfyemujjstoexybsup.supabase.co';
@@ -365,7 +365,7 @@ async function startFinale(st,inst){
   const me=S.fin={},ok=()=>S.fin===me;S.key='fin';
   let l;try{l=Final.rank(await rpc('p_results',{p_ev:P_EV}));}catch(e){if(ok()){S.fin=null;S.key=inst?'':'fin';}return;}
   if(!ok())return;
-  const gente=Promise.all([rpc('p_people',{p_ev:P_EV}),rpc('p_elves',{p_ev:P_EV})]).catch(()=>[[],{}]);
+  const gente=Promise.all([rpc('p_people',{p_ev:P_EV}),rpc('p_elves',{p_ev:P_EV}),rpc('p_faces',{p_ev:P_EV}).catch(()=>({}))]).catch(()=>[[],{},{}]);
   Regalo.cancel();rpc('p_jokes',{p_ev:P_EV}).then(Podio.setJokes).catch(()=>{});
   const root=$('#s'),paint=(res,body)=>{root.classList.remove('lobby');root.classList.add('finale');root.classList.toggle('res',res);root.innerHTML='<div class="s-top"><h1 class="gold">'+esc(st.title)+'</h1><div class="s-live"><span class="dot"></span> <span id="vc">'+vcount(S.state)+'</span></div></div><div class="s-main">'+body+'</div>';};
   if(!inst)paint(false,'<div class="s-cat fin-t"><div class="k">Última parada</div><h2 class="gold">La gran final</h2><div class="d">Ya llega el tren con los más premiados de la noche</div></div>');
@@ -375,8 +375,8 @@ async function startFinale(st,inst){
   paint(true,'<div class="s-cat"><div class="k">La gran final</div><h2 class="gold" style="font-size:clamp(34px,4.2vw,76px);margin:.05em 0">Los más premiados de la noche</h2></div><div id="stage"></div>');
   if(!top){$('#stage').innerHTML='<p style="text-align:center">Todavía no hay medallas.</p>';return;}
   Podio.mount($('#stage'),{id:'final',top});
-  const [nom,sexo]=await gente;if(!ok())return;
-  Final.people(nom.filter(n=>!PAIR.test(n)&&!NOBODY.test(n)),sexo||{},inst);
+  const [nom,sexo,fotos]=await gente;if(!ok())return;
+  Final.people(nom.filter(n=>!PAIR.test(n)&&!NOBODY.test(n)),sexo||{},inst,fotos||{});
   if(!inst)await new Promise(r=>setTimeout(r,Final.POP));
   if(ok())Podio.update({results:l.slice(0,top)},inst,S.state.heist!==false,S.state.coal!==false);
 }
@@ -558,20 +558,47 @@ function renderAdmin(){
 }
 const MOM=[['roba','Cuando se roba la copa'],['devuelve','Cuando estornuda y la devuelve'],['ultimo','Cuando le deja carbón al último']],JMAX=100;
 /* Elfa o elfo de cada participante, para la villa de la gran final */
+/* Recorta la cara: arrastrar para mover, deslizar para acercar. Devuelve un JPEG chico. */
+function cropFace(file,name,done){
+  const url=URL.createObjectURL(file),im=new Image();
+  im.onerror=()=>{URL.revokeObjectURL(url);toast('No pude abrir esa foto. Probá con una JPG o PNG.');};
+  im.onload=()=>{
+    const m=document.createElement('div'),N=280;m.className='modal';m.style.zIndex=30;
+    m.innerHTML='<div style="text-align:center"><h2 style="font-size:32px" class="gold">'+esc(name)+'</h2><p style="color:var(--mut)">Arrastrá la foto hasta que la cara llene el círculo.</p><canvas width="'+N+'" height="'+N+'" style="touch-action:none;cursor:grab;border-radius:50%;border:4px solid var(--gold);margin:10px auto;display:block;max-width:100%"></canvas><label for="fz">Acercar</label><input id="fz" type="range" min="1" max="6" step="0.02" value="1.4"><div class="err"></div><div class="a-row" style="margin-top:10px;justify-content:center"><button class="btn" id="fok">Usar foto</button><button class="btn ghost" id="fno">Cancelar</button></div></div>';
+    document.body.appendChild(m);
+    const cv=m.querySelector('canvas'),cx=cv.getContext('2d'),z=m.querySelector('#fz'),base=N/Math.min(im.width,im.height);let px=im.width/2,py=im.height*.42,drag=null;
+    const draw=(c=cx,n=N)=>{const k=base*z.value,h=N/2/k;px=Math.min(im.width-h,Math.max(h,px));py=Math.min(im.height-h,Math.max(h,py));c.drawImage(im,px-h,py-h,h*2,h*2,0,0,n,n);};
+    const end=()=>{URL.revokeObjectURL(url);m.remove();};
+    draw();z.oninput=()=>draw();
+    cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY];};
+    cv.onpointermove=e=>{if(!drag)return;const k=base*z.value*cv.clientWidth/N;px-=(e.clientX-drag[0])/k;py-=(e.clientY-drag[1])/k;drag=[e.clientX,e.clientY];draw();};
+    cv.onpointerup=cv.onpointercancel=()=>{drag=null;};
+    m.querySelector('#fno').onclick=end;
+    m.querySelector('#fok').onclick=async e=>{
+      const o=document.createElement('canvas');o.width=o.height=220;draw(o.getContext('2d'),220);e.target.disabled=true;
+      try{await done(o.toDataURL('image/jpeg',.86));end();}catch(x){m.querySelector('.err').textContent=x.message;e.target.disabled=false;}
+    };
+  };
+  im.src=url;
+}
 async function openElves(){
   if(A.edit)return;
-  let ppl,sx;try{[ppl,sx]=await Promise.all([rpc('p_people',{p_ev:P_EV}),rpc('p_elves',{p_ev:P_EV})]);}catch(e){toast(e.message);return;}
+  let ppl,sx,fc;try{[ppl,sx,fc]=await Promise.all([rpc('p_people',{p_ev:P_EV}),rpc('p_elves',{p_ev:P_EV}),rpc('p_faces',{p_ev:P_EV})]);}catch(e){toast(e.message);return;}
   if(A.edit)return;
   ppl=ppl.filter(n=>!PAIR.test(n)&&!NOBODY.test(n));sx=Object.assign({},sx);
-  const close=modal('<h2 style="font-size:32px" class="gold">Elfos de la villa</h2><p style="color:var(--mut)">En la gran final cada participante sale en su casita. Marcá si es elfa o elfo.</p><div class="elfs"></div><div class="err" id="ee"></div><div class="a-row" style="margin-top:10px"><button class="btn" id="gs">Guardar</button><button class="btn ghost" id="gc">Cancelar</button></div>');
+  const close=modal('<h2 style="font-size:32px" class="gold">Elfos de la villa</h2><p style="color:var(--mut)">En la gran final cada participante sale en su casita. Marcá si es elfa o elfo y, si querés, ponele su foto en la cara. Las fotos se guardan al instante; elfa o elfo, con Guardar.</p><div class="elfs"></div><div class="err" id="ee"></div><div class="a-row" style="margin-top:10px"><button class="btn" id="gs">Guardar</button><button class="btn ghost" id="gc">Cerrar</button><button class="btn sm ghost" id="gx">Borrar todas las fotos</button></div>');
   const box=$('.elfs');if(!ppl.length)box.textContent='Todavía no hay nominados.';
   ppl.forEach((n,i)=>{
     const d=document.createElement('div');box.appendChild(d);
-    const paint=()=>{d.innerHTML=Final.elf(sx[n],i)+'<span>'+esc(n)+'</span>'+[['a','Elfa'],['o','Elfo']].map(([k,t])=>'<button class="btn sm ghost" data-k="'+k+'" aria-pressed="'+(sx[n]===k)+'">'+t+'</button>').join('');
-      d.querySelectorAll('button').forEach(b=>b.onclick=()=>{if(sx[n]===b.dataset.k)delete sx[n];else sx[n]=b.dataset.k;paint();});};
+    const paint=()=>{d.innerHTML=Final.elf(sx[n],i,fc[n])+'<span>'+esc(n)+'</span><button class="btn sm ghost" data-f="1">📷 '+(fc[n]?'Cambiar':'Foto')+'</button>'+(fc[n]?'<button class="btn sm ghost" data-q="1" aria-label="Quitar foto">✕</button>':'')+[['a','Elfa'],['o','Elfo']].map(([k,t])=>'<button class="btn sm ghost" data-k="'+k+'" aria-pressed="'+(sx[n]===k)+'">'+t+'</button>').join('');
+      const save=async v=>{await rpc('a_set_img',{p_pin:A.pin,p_kind:'person',p_ref:n,p_data:v,p_ev:P_EV});if(v)fc[n]=v;else delete fc[n];paint();};
+      d.querySelector('[data-f]').onclick=()=>{const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>f.files[0]&&cropFace(f.files[0],n,save);f.click();};
+      const q=d.querySelector('[data-q]');if(q)q.onclick=()=>save(null).catch(e=>toast(e.message));
+      d.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{if(sx[n]===b.dataset.k)delete sx[n];else sx[n]=b.dataset.k;paint();});};
     paint();
   });
   $('#gc').onclick=close;
+  let sure=false;$('#gx').onclick=async()=>{if(!sure){sure=true;$('#gx').textContent='¿Seguro? Tocá otra vez';return;}try{await rpc('a_clear_faces',{p_pin:A.pin,p_ev:P_EV});close();toast('Fotos borradas');}catch(e){$('#ee').textContent=e.message;}};
   $('#gs').onclick=async()=>{try{await rpc('a_elves',{p_pin:A.pin,p_elves:sx,p_ev:P_EV});close();toast('Elfos guardados');}catch(e){$('#ee').textContent=e.message;}};
 }
 async function openJokes(){

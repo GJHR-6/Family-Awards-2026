@@ -17,12 +17,12 @@ body:not(.r-s) #villa{display:none}
 #villa .vfl{position:absolute;top:-12vh;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.75),rgba(255,255,255,.12) 62%,transparent 70%);animation:vfl linear infinite}
 @keyframes vfl{to{transform:translate(9vw,125vh)}}
 #villa .vtrain{filter:drop-shadow(0 1.2vh .8vh rgba(20,24,60,.45))}
-/* bloques del podio con volumen, solo en la gran final */
-#s.finale .pbase{--c:#4a5a6b;box-shadow:inset 0 8px 0 rgba(255,255,255,.28),1px -0.6px 0 var(--c),2px -1.2px 0 var(--c),3px -1.8px 0 var(--c),4px -2.4px 0 var(--c),5px -3.0px 0 var(--c),6px -3.6px 0 var(--c),7px -4.2px 0 var(--c),8px -4.8px 0 var(--c),9px -5.4px 0 var(--c),10px -6.0px 0 var(--c),11px -6.6px 0 var(--c),12px -7.2px 0 var(--c),13px -7.8px 0 var(--c),14px -8.4px 0 var(--c),15px -9.0px 0 var(--c),16px -9.6px 0 var(--c),22px 10px 34px rgba(0,0,0,.55)}
-#s.finale .p1 .pbase{--c:#7a4f0a}#s.finale .p3 .pbase{--c:#5a3013}
-#s.finale .pbase::before{box-shadow:1px -0.6px 0 #c3d3ea,2px -1.2px 0 #c3d3ea,3px -1.8px 0 #c3d3ea,4px -2.4px 0 #c3d3ea,5px -3.0px 0 #c3d3ea,6px -3.6px 0 #c3d3ea,7px -4.2px 0 #c3d3ea,8px -4.8px 0 #c3d3ea,9px -5.4px 0 #c3d3ea,10px -6.0px 0 #c3d3ea,11px -6.6px 0 #c3d3ea,12px -7.2px 0 #c3d3ea,13px -7.8px 0 #c3d3ea,14px -8.4px 0 #c3d3ea,15px -9.0px 0 #c3d3ea,16px -9.6px 0 #c3d3ea}
-#s.finale .prize svg{filter:drop-shadow(.5vh .8vh .5vh rgba(0,0,0,.5))}
-#s.finale .plist .row{box-shadow:0 .7vh 0 rgba(4,22,20,.85),0 1.3vh 1.6vh rgba(0,0,0,.45)}
+/* bloques del podio con volumen, en todas las categorías */
+#s .pbase{--c:#4a5a6b;box-shadow:inset 0 8px 0 rgba(255,255,255,.28),1px -0.6px 0 var(--c),2px -1.2px 0 var(--c),3px -1.8px 0 var(--c),4px -2.4px 0 var(--c),5px -3.0px 0 var(--c),6px -3.6px 0 var(--c),7px -4.2px 0 var(--c),8px -4.8px 0 var(--c),9px -5.4px 0 var(--c),10px -6.0px 0 var(--c),11px -6.6px 0 var(--c),12px -7.2px 0 var(--c),13px -7.8px 0 var(--c),14px -8.4px 0 var(--c),15px -9.0px 0 var(--c),16px -9.6px 0 var(--c),22px 10px 34px rgba(0,0,0,.55)}
+#s .p1 .pbase{--c:#7a4f0a}#s .p3 .pbase{--c:#5a3013}
+#s .pbase::before{box-shadow:1px -0.6px 0 #c3d3ea,2px -1.2px 0 #c3d3ea,3px -1.8px 0 #c3d3ea,4px -2.4px 0 #c3d3ea,5px -3.0px 0 #c3d3ea,6px -3.6px 0 #c3d3ea,7px -4.2px 0 #c3d3ea,8px -4.8px 0 #c3d3ea,9px -5.4px 0 #c3d3ea,10px -6.0px 0 #c3d3ea,11px -6.6px 0 #c3d3ea,12px -7.2px 0 #c3d3ea,13px -7.8px 0 #c3d3ea,14px -8.4px 0 #c3d3ea,15px -9.0px 0 #c3d3ea,16px -9.6px 0 #c3d3ea}
+#s .prize svg{filter:drop-shadow(.5vh .8vh .5vh rgba(0,0,0,.5))}
+#s .plist .row{box-shadow:0 .7vh 0 rgba(4,22,20,.85),0 1.3vh 1.6vh rgba(0,0,0,.45)}
 .vcasa .cs{filter:drop-shadow(.3vh .7vh .4vh rgba(20,24,60,.45))}.vcasa b{box-shadow:0 .4vh 0 #6b4326,0 .8vh .8vh rgba(0,0,0,.4)}
 #villa .vtrain{position:absolute;left:0;bottom:2.2vh;height:35vh;visibility:hidden}
 #villa .vtrain svg{height:100%;display:block;overflow:visible}
@@ -51,7 +51,7 @@ body:not(.r-s) #villa{display:none}
 .vcasa.up .cu{animation:vup .3s ease-out 8 alternate}
 @keyframes vup{to{transform:translateY(-26px)}}
 .vcasa.up b,.vcasa.ido b{background:#ffcf5c}
-.pelf{position:absolute;z-index:2;height:9vh;left:calc(50% - 15vh);top:4vh}.p1 .pelf{top:8vh}
+.pelf{position:absolute;z-index:2;height:10.5vh;left:calc(50% - 15.5vh);top:2.5vh}.p1 .pelf{top:6.5vh}
 .fin-t{padding-top:7vh}.fin-t h2{font-size:clamp(70px,11vw,210px)!important}
 .fin-t .d{display:inline-block;background:rgba(8,12,40,.72);border-radius:99px;padding:.5vh 2vw;color:#fff!important;text-shadow:0 2px 12px #06101d}
 #s.finale .s-main{justify-content:flex-start}
@@ -110,7 +110,9 @@ function show(on){
 }
 /* ---- la calle de los participantes: una casita y un elfo por persona ---- */
 const ROPA=[['#d3203c','#ffcf5c'],['#1f8a55','#ff5a6e'],['#2f7fd0','#ffcf5c'],['#8a4bc0','#7fe0b0'],['#e0742a','#fff'],['#0f8f96','#ffcf5c'],['#c2347e','#9fe0ff'],['#6f8f1f','#ff8a3d']];
-function elf(t,i){ // t: 'a' elfa, 'o' elfo, vacío neutro
+const FOTO=/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;let nf=0;
+function elf(t,i,foto){ // t: 'a' elfa, 'o' elfo, vacío neutro. foto: su cara, si la subieron en el panel
+  const f=FOTO.test(foto||'')?'vf'+(++nf):'';
   const [c,h]=ROPA[i%8],p='#efbd95',pelo='#4a2c1c',d=(-(i*.37)%2).toFixed(2);
   return `<svg class="velf" viewBox="0 0 60 88"><g class="cu" style="animation-delay:${d}s">`+
     (t==='a'?`<path d="M14 26Q8 44 13 56M46 26Q52 44 47 56" stroke="${pelo}" stroke-width="7" stroke-linecap="round" fill="none"/><circle cx="13" cy="57" r="4" fill="${h}"/><circle cx="47" cy="57" r="4" fill="${h}"/>`:'')+
@@ -118,16 +120,17 @@ function elf(t,i){ // t: 'a' elfa, 'o' elfo, vacío neutro
     (t==='a'?`<path d="M22 44H38L48 72Q30 78 12 72Z" fill="${c}"/><path d="M12 72Q30 78 48 72" stroke="#fff" stroke-width="4" fill="none"/>`:`<path d="M20 44H40L43 70L36 66L30 71L24 66L17 70Z" fill="${c}"/>`)+
     `<path d="M20 57H40" stroke="#3a2016" stroke-width="4"/><rect x="27" y="54" width="6" height="6" fill="#ffcf5c"/><path d="M21 48L11 60" stroke="${c}" stroke-width="7" stroke-linecap="round"/><circle cx="10" cy="61" r="4" fill="${p}"/>
 <g class="br" style="animation-delay:${d}s"><path d="M40 48L51 36" stroke="${c}" stroke-width="7" stroke-linecap="round"/><circle cx="53" cy="34" r="4" fill="${p}"/></g>
-<path d="M16 29L5 24L15 36ZM44 29L55 24L45 36Z" fill="${p}"/><circle cx="30" cy="31" r="15" fill="${p}"/>`+
-    (t==='o'?`<path d="M15 30Q15 18 24 19L20 30ZM45 30Q45 18 36 19L40 30Z" fill="${pelo}"/>`:t==='a'?`<path d="M15 32Q15 17 30 18Q45 17 45 32Q38 22 30 23Q22 22 15 32Z" fill="${pelo}"/>`:'')+
+${f?'<g transform="translate(30 46) scale(1.42) translate(-30 -46)">':''}<path d="M16 29L5 24L15 36ZM44 29L55 24L45 36Z" fill="${p}"/><circle cx="30" cy="31" r="15" fill="${p}"/>`+
+    (f?`<clipPath id="${f}"><circle cx="30" cy="31" r="16"/></clipPath><image href="${foto}" x="14" y="15" width="32" height="32" preserveAspectRatio="xMidYMid slice" clip-path="url(#${f})"/><circle cx="30" cy="31" r="16" fill="none" stroke="${c}" stroke-width="2"/><path d="M16 20Q22 1 44 -4Q40 5 44 20Q30 13 16 20Z" fill="${c}"/><path d="M15 21Q30 12 45 21" stroke="#fff" stroke-width="4.5" stroke-linecap="round" fill="none"/><circle cx="45" cy="-3" r="4.5" fill="${h}"/></g></g></svg>`:
+    ((t==='o'?`<path d="M15 30Q15 18 24 19L20 30ZM45 30Q45 18 36 19L40 30Z" fill="${pelo}"/>`:t==='a'?`<path d="M15 32Q15 17 30 18Q45 17 45 32Q38 22 30 23Q22 22 15 32Z" fill="${pelo}"/>`:'')+
     `<circle cx="24.5" cy="32" r="2.2"/><circle cx="35.5" cy="32" r="2.2"/>${t==='a'?'<path d="M21 30l-3-2M39 30l3-2" stroke="#000" stroke-width="1.5"/>':''}<circle cx="21" cy="37" r="3" fill="#f58f7d" opacity=".7"/><circle cx="39" cy="37" r="3" fill="#f58f7d" opacity=".7"/><path d="M25 38Q30 43 35 38" stroke="#8a2c20" stroke-width="2" fill="none" stroke-linecap="round"/>
-<path d="M14 23Q22 4 44 0Q40 8 46 23Q30 16 14 23Z" fill="${c}"/><path d="M13 24Q30 15 47 24" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none"/><circle cx="45" cy="1" r="4.5" fill="${h}"/></g></svg>`;
+<path d="M14 23Q22 4 44 0Q40 8 46 23Q30 16 14 23Z" fill="${c}"/><path d="M13 24Q30 15 47 24" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none"/><circle cx="45" cy="1" r="4.5" fill="${h}"/></g></svg>`));
 }
 const casita=i=>{const c=['#8c3b3b','#3f6b7a','#a8693c','#5b4a86','#2f7a5c'][i%5];return `<svg class="cs" viewBox="0 0 110 100"><ellipse cx="55" cy="97" rx="60" ry="9" fill="${snow}"/><rect x="74" y="8" width="12" height="26" fill="#6b3a33"/><rect x="71" y="4" width="18" height="7" rx="3" fill="${snow}"/><path d="M96 46L112 38V88L96 96Z" fill="${c}"/><path d="M96 46L112 38V88L96 96Z" fill="#070b2a" opacity=".5"/><path d="M55 6L71 -2L124 42L108 50Z" fill="#b4c4e6"/><path d="M14 46L55 14L96 46V96H14Z" fill="${c}"/><path d="M14 46L55 14L96 46V96H14Z" fill="url(#vlado)"/><path d="M2 50L55 6L108 50L101 56L55 19L9 56Z" fill="${snow}"/><rect class="vw" x="22" y="56" width="20" height="20" rx="2" fill="#ffd878"/><path d="M32 56v20M22 66h20" stroke="#5c3324" stroke-width="2"/><path d="M56 96V70A13 13 0 0 1 82 70V96Z" fill="#ffe08a"/><circle class="vw" cx="55" cy="36" r="6" fill="#ffd878"/>${[0,1,2,3,4,5,6].map(k=>`<circle class="vl" cx="${19+k*12}" cy="${50+k%2*3}" r="2.6" fill="${C[(k+i)%5]}" style="animation-delay:${-k*.3}s"/>`).join('')}</svg>`;};
 let calle=null,casas={},quieto=false;
 function empty(){if(calle)calle.remove();calle=null;casas={};}
 /* Reparte las casas a los lados de la copa del primer lugar, sin taparla */
-function people(names,sexo,inst){
+function people(names,sexo,inst,fotos={}){
   empty();quieto=!!inst;const cup=document.querySelector('.p1 .prize'),n=Math.min(40,names.length);if(!box||!cup||!n)return 0;
   const vh=innerHeight/100,b=cup.getBoundingClientRect(),m=innerWidth*.008,izq=b.left+b.width/2-16*vh,der=b.left+b.width/2+9*vh,filas=n>14?2:1,cab=Math.ceil(n/filas);
   let w=innerWidth*.095;while(Math.floor((izq-m)/w)+Math.floor((innerWidth-m-der)/w)<cab&&w>20)w-=1;
@@ -138,10 +141,10 @@ function people(names,sexo,inst){
   names.slice(0,n).forEach((name,i)=>{
     const d=document.createElement('div'),f=Math.floor(i/cab),e=filas>1?.56:Math.min(1,w*.94/(14.3*vh));d.className='vcasa';
     d.style.cssText=`left:${x[i%cab]}px;width:${w}px;bottom:${49.5+f*10.5}vh;--e:${e};--t:${Math.max(.72,Math.min(1,w/(innerWidth*.075)))}`;
-    d.innerHTML=casita(i)+'<div class="pas" style="position:absolute;inset:0;animation-delay:'+(-i*1.3)+'s">'+elf(sexo[name],i)+'</div><b></b>';d.querySelector('b').textContent=name;
+    d.innerHTML=casita(i)+'<div class="pas" style="position:absolute;inset:0;animation-delay:'+(-i*1.3)+'s">'+elf(sexo[name],i,fotos[name])+'</div><b></b>';d.querySelector('b').textContent=name;
     // el paseo se mide sobre el elfo, no sobre la casa
     const p=d.querySelector('.pas'),v=p.querySelector('.velf');p.className='';v.style.animation='vpas '+(4+i%3)+'s ease-in-out '+(-i*1.3)+'s infinite alternate';
-    calle.appendChild(d);casas[name]={d,t:sexo[name],i};
+    calle.appendChild(d);casas[name]={d,t:sexo[name],i,f:fotos[name]};
     if(!inst){d.animate([{opacity:0,transform:'translateY(5vh) scale(.2)'},{opacity:1,transform:'translateY(-1vh) scale(1.1)',offset:.7},{opacity:1,transform:'none'}],{duration:520,delay:200+i*2200/n,fill:'backwards',easing:'ease-out'});}
   });
   if(!inst&&window.Sonido)Sonido.play('elfos');
@@ -152,7 +155,7 @@ addEventListener('premios:lugar',e=>{
   const {rank,name}=e.detail,c=calle&&casas[name];if(!c)return;
   if(rank>3){if(!quieto){c.d.classList.add('up');setTimeout(()=>c.d.classList.remove('up'),2600);}return;}
   const top=document.querySelector('.p'+rank+' .ptop'),v=c.d.querySelector('.velf');if(!top||!v)return;
-  const a=v.getBoundingClientRect(),h=document.createElement('div');h.className='pelf';h.innerHTML=elf(c.t,c.i);h.firstChild.style.height='100%';top.appendChild(h);v.remove();c.d.classList.add('ido');
+  const a=v.getBoundingClientRect(),h=document.createElement('div');h.className='pelf';h.innerHTML=elf(c.t,c.i,c.f);h.firstChild.style.height='100%';top.appendChild(h);v.remove();c.d.classList.add('ido');
   if(quieto)return;
   const b=h.getBoundingClientRect(),dx=a.left-b.left,dy=a.top-b.top,k=a.height/b.height;h.style.transformOrigin='0 0';
   h.animate([{transform:`translate(${dx}px,${dy}px) scale(${k})`},{transform:`translate(${dx*.5}px,${Math.min(dy,0)-innerHeight*.1}px) scale(${(1+k)/2})`,offset:.5},{transform:'none'}],{duration:1100,easing:'ease-in-out',fill:'backwards'});
