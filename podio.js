@@ -81,9 +81,10 @@ const gob=`<svg viewBox="0 0 120 130"><path d="M20 128C6 104 22 76 60 76C98 76 1
 /* ---- secuencia ---- */
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const xm=()=>document.documentElement.classList.contains('navidad');
+const snd=(n,a)=>{try{if(window.Sonido)Sonido.play(n,a);}catch(e){}};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const anim=(el,k,o)=>el.animate(k,Object.assign({fill:'backwards',easing:'ease-out'},o));
-const ms=(r,top)=>{if(!xm())return r<4?1500:900;const last=r===top?3600:0;return (r===1?5600:r<4?4200:900)+last;};
+const ms=(r,top)=>{if(!xm())return r<4?1500:900;const last=r===top?3600:0;return (r===1?6400:r<4?4200:900)+last;};
 const votes=v=>v+' voto'+(v===1?'':'s');
 let S=null;
 function mount(box,c){
@@ -97,7 +98,7 @@ function mount(box,c){
   box.innerHTML='<div class="pod">'+[2,1,3].filter(r=>r<=t).map(col).join('')+'</div>'+(list?'<div class="plist">'+list+'</div>':'');
   box.className='stage'+(list?'':' solo');
   S={box,id:c.id,top:t,seen:new Set(),q:[],busy:false};
-  dispatchEvent(new Event('premios:podio'));
+  dispatchEvent(new Event('premios:podio'));if(window.Sonido)Sonido.stop();
 }
 const el=r=>S.box.querySelector('[data-r="'+r+'"]');
 function text(r,d){
@@ -119,26 +120,28 @@ function goblinEnd(r){
 }
 async function goblin(r){
   const e=el(r),g=(r<4?e:e.parentNode).querySelector('.c-gob'),side=r===2?-1:1;
-  const loot=document.createElement('span');loot.className='loot';loot.innerHTML=gift;(r<4?e.querySelector('.pname'):e.querySelector('.nm')).appendChild(loot);slam(loot);
-  g.classList.add('on','hop');
+  const loot=document.createElement('span');loot.className='loot';loot.innerHTML=gift;(r<4?e.querySelector('.pname'):e.querySelector('.nm')).appendChild(loot);slam(loot);snd('regalo');
+  g.classList.add('on','hop');snd('saltos');
   await anim(g,[{transform:`translateX(${side*48}vw)`},{transform:'none'}],{duration:1500,easing:'linear'}).finished;
   g.classList.remove('hop');
+  snd('robo');
   const a=loot.getBoundingClientRect(),b=g.querySelector('.held').getBoundingClientRect();
   await anim(loot,[{transform:'none'},{transform:`translate(${(b.left-a.left)*.5}px,${(b.top-a.top)*.5-50}px) rotate(-160deg)`},{transform:`translate(${b.left-a.left}px,${b.top-a.top}px) rotate(-360deg)`}],{duration:650}).finished;
   loot.remove();
-  const x=goblinEnd(r);if(x)await toss(x.c,g,750);
+  const x=goblinEnd(r);if(x){snd('carbon');await toss(x.c,g,750);snd('risa');}
 }
 const DOOR={3:['translateX(55vw)','none'],2:['translateX(-60vw)','none'],1:['translateY(-95vh) rotate(-7deg)','none']};
 async function award(r,d){
   const e=el(r),cast=e.querySelector('.cast'),prize=e.querySelector('.prize'),carry=cast.querySelector('.carry');
   cast.classList.add('on',r===1?'fall':'walk');
+  snd(r===1?'paracaidas':r===2?'cascos':'pasos');
   if(r===1)await anim(cast,[{transform:DOOR[1][0]},{transform:'translateY(-62vh) rotate(7deg)',offset:.33},{transform:'translateY(-30vh) rotate(-6deg)',offset:.66},{transform:'none'}],{duration:2700,easing:'linear'}).finished;
   else await anim(cast,[{transform:DOOR[r][0]},{transform:'none'}],{duration:1900}).finished;
   cast.classList.remove('walk');
   const ch=cast.querySelector('.chute');if(ch){anim(ch,[{opacity:1},{opacity:0,transform:'translateY(26px) scaleY(.4)'}],{duration:450});ch.style.display='none';}
-  if(r===1)await wait(350);
-  prize.classList.add('on');const f=toss(prize,carry,900);carry.remove();await f;
-  slam(text(r,d));if(r===1)window.fire&&window.fire();else pop(e,r===2?70:50);
+  if(r===1){snd('aterriza');await wait(150);snd('jojojo');await wait(900);}
+  prize.classList.add('on');const f=toss(prize,carry,900);snd('lanzar');carry.remove();await f;
+  slam(text(r,d));snd(['','oro','plata','bronce'][r]);if(r===1)window.fire&&window.fire();else pop(e,r===2?70:50);
   if(r!==1)cast.classList.add('joy');
 }
 function still(r,d){
@@ -152,8 +155,8 @@ async function run(){
   while(me.q.length&&me===S&&me.box.isConnected){
     const [r,d]=me.q.shift(),t0=Date.now();
     try{
-      if(r<4){if(xm())await award(r,d);else{el(r).querySelector('.prize').classList.add('on');slam(el(r).querySelector('.prize'));slam(text(r,d));if(r===1&&window.fire)window.fire();}}
-      else anim(text(r,d),[{opacity:0,transform:'translateY(40px) scale(.94)'},{opacity:1,transform:'none'}],{duration:600});
+      if(r<4){if(xm())await award(r,d);else{el(r).querySelector('.prize').classList.add('on');slam(el(r).querySelector('.prize'));slam(text(r,d));snd(['','oro','plata','bronce'][r]);if(r===1&&window.fire)window.fire();}}
+      else{snd('fila',r);anim(text(r,d),[{opacity:0,transform:'translateY(40px) scale(.94)'},{opacity:1,transform:'none'}],{duration:600});}
       if(me!==S)return;
       if(xm()&&r===me.top&&r>1){await wait(500);if(me===S)await goblin(r);}
     }catch(e){if(me===S&&me.box.isConnected)console.error(e);}
