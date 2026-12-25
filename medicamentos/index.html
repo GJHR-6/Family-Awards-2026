@@ -238,6 +238,7 @@ body{margin:0;background:var(--g-bg);color:var(--g-ink);font-family:"Atkinson Hy
 #gate :focus-visible,#gate-out :focus-visible{outline:3px solid var(--g-accent);outline-offset:3px}
 #gate .soft{color:var(--g-soft);font-size:.95rem}
 #gate .err{color:var(--g-red);font-weight:700}
+#gate-out input{font:inherit;font-size:.9rem;width:100%;min-height:3rem;padding:0 .6rem;border:2px solid var(--g-line);border-radius:.5rem;background:var(--g-card);color:var(--g-ink)}
 #gate .warn{background:var(--g-warn);border-radius:.4rem;padding:.5rem .7rem}
 #gate-out{max-width:34rem;margin:0 auto;padding:0 .75rem 6rem}
 #gate-out button{background:var(--g-card);border-color:var(--g-line);color:var(--g-ink);font-weight:400}
@@ -248,23 +249,15 @@ body{margin:0;background:var(--g-bg);color:var(--g-ink);font-family:"Atkinson Hy
   <div class="card">
     <p id="gate-msg" role="status">Abriendo…</p>
     <button type="button" id="gate-retry" hidden>Intentar de nuevo</button>
-    <form id="gate-form" novalidate hidden>
-      <!-- ayuda a que el navegador guarde la clave -->
-      <input type="text" name="username" autocomplete="username" value="grupo" hidden>
-      <label for="gate-key" id="gate-label">Clave del grupo</label>
-      <input type="password" id="gate-key" maxlength="72" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="current-password">
-      <div id="gate-again" hidden>
-        <label for="gate-key2">Escriba la misma clave otra vez</label>
-        <input type="password" id="gate-key2" maxlength="72" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="new-password">
-      </div>
-      <label class="check"><input type="checkbox" id="gate-show"> <span>Ver lo que escribo</span></label>
-      <p class="err" id="gate-err" role="alert"></p>
-      <button type="submit" id="gate-go">Entrar</button>
-    </form>
+    <button type="button" id="gate-create" hidden>Crear enlace familiar</button>
+    <p class="err" id="gate-err" role="alert"></p>
   </div>
 </main>
 <div id="gate-out" hidden>
-  <button type="button" id="gate-exit">Salir de este equipo</button>
+  <p><b>Enlace familiar.</b> Quien lo tenga puede ver y cambiar todo. Envíelo solo a quienes pagan y guárdelo.</p>
+  <input type="text" id="gate-link" readonly aria-label="Enlace familiar">
+  <button type="button" id="gate-copy">Copiar enlace familiar</button>
+  <button type="button" id="gate-exit">Quitar el acceso de este equipo</button>
 </div>
 <template id="med-app">
 <style>
@@ -1898,45 +1891,35 @@ if (typeof module !== "undefined") module.exports = Store;
 </script>
 </template>
 <script>
-/* Pantalla de clave. Necesita window.MED_CFG, window.MedWeb (db-supabase.js) y,
-   antes de este script, <template id="med-app"> con el markup y los scripts de la app. */
+/* Acceso por enlace familiar (#k=…): nadie escribe claves. Necesita window.MED_CFG,
+   window.MedWeb (db-supabase.js) y, antes de este script, <template id="med-app">. */
 (() => {
   "use strict";
   const $ = id => document.getElementById(id);
-  const SAVED = "med_clave", MIN = 8;
-  let creating = false, busy = false, started = false;
+  const SAVED = "med_clave";
+  let started = false, current = null;
 
   const saved = {
     get() { try { return localStorage.getItem(SAVED); } catch { return null; } },
-    set(v) { try { localStorage.setItem(SAVED, v); } catch { /* se pedirá la próxima vez */ } },
+    set(v) { try { localStorage.setItem(SAVED, v); } catch { /* queda el enlace */ } },
     clear() { try { localStorage.removeItem(SAVED); } catch { /* nada que borrar */ } },
   };
 
-  const LOCKED = "Se escribió mal la clave demasiadas veces. Espere 15 minutos e intente de nuevo.";
+  const LOCKED = "Hubo demasiados intentos con enlaces equivocados. Espere 15 minutos e intente de nuevo.";
   const OFFLINE = "No se pudo conectar. Revise el internet e intente de nuevo.";
+  const NEED_LINK = "Para entrar, abra el enlace familiar completo que le enviaron.";
 
-  function waiting(msg, canRetry) {
-    $("gate-msg").hidden = false;
+  const fromHash = () => {
+    const m = /^#k=([0-9a-f]{32})$/.exec(location.hash);
+    return m ? m[1] : null;
+  };
+  const linkFor = key => location.origin + location.pathname + "#k=" + key;
+
+  function show(msg, button) {
     $("gate-msg").textContent = msg;
-    $("gate-msg").className = "";
-    $("gate-retry").hidden = !canRetry;
-    $("gate-form").hidden = true;
-  }
-
-  function showForm(isNew, error) {
-    creating = isNew;
-    $("gate-msg").hidden = !isNew;
-    $("gate-msg").textContent = isNew
-      ? "Es la primera vez. Cree una clave para su grupo (mínimo " + MIN + " letras o números) y compártala solo con quienes deban entrar. Guárdela bien."
-      : "";
-    $("gate-msg").className = isNew ? "warn" : "";
-    $("gate-retry").hidden = true;
-    $("gate-form").hidden = false;
-    $("gate-again").hidden = !isNew;
-    $("gate-label").textContent = isNew ? "Cree una clave" : "Clave del grupo";
-    $("gate-key").autocomplete = isNew ? "new-password" : "current-password";
-    $("gate-go").textContent = isNew ? "Crear clave y entrar" : "Entrar";
-    $("gate-err").textContent = error || "";
+    $("gate-retry").hidden = button !== "retry";
+    $("gate-create").hidden = button !== "create";
+    $("gate-err").textContent = "";
   }
 
   function loadApp() {
@@ -1949,96 +1932,68 @@ if (typeof module !== "undefined") module.exports = Store;
   // MedWeb.start rechaza con error.code; una sola petición comprueba y abre.
   async function enter(key) {
     await window.MedWeb.start(key);
+    current = key;
     saved.set(key);
-    $("gate-key").value = $("gate-key2").value = "";
+    // la dirección conserva la clave: sirve como marcador y en la pantalla de inicio
+    history.replaceState(null, "", linkFor(key));
+    $("gate-link").value = linkFor(key);
     $("gate").hidden = true;
     $("gate-out").hidden = false;
     if (!started) { started = true; loadApp(); }
   }
 
-  const WRONG = "Esa clave no es correcta. Revise mayúsculas y vuelva a escribirla.";
-
-  // true si entró; si no, el código: bad_key, locked o no_key. Otros errores se propagan.
-  async function tryKey(key) {
-    try {
-      await enter(key);
-      return true;
-    } catch (e) {
-      if (e.code === "bad_key" || e.code === "no_key") saved.clear();
-      if (e.code === "bad_key" || e.code === "no_key" || e.code === "locked") return e.code;
-      throw e;
-    }
-  }
-
   async function begin() {
-    waiting("Abriendo…");
+    show("Abriendo…");
     try {
-      const key = saved.get();
-      if (key) {
-        const res = await tryKey(key);
-        if (res === "no_key") showForm(true);
-        else if (res !== true) showForm(false, res === "locked" ? LOCKED : "La clave guardada en este equipo ya no sirve. Escríbala de nuevo.");
-        return;
+      // primero la del enlace; si no sirve, la recordada en este equipo
+      for (const key of new Set([fromHash(), saved.get()].filter(Boolean))) {
+        try { await enter(key); return; }
+        catch (e) {
+          if (e.code === "locked") { show(LOCKED, "retry"); return; }
+          if (e.code === "no_key") { saved.clear(); break; }
+          if (e.code !== "bad_key") throw e;
+          if (key === saved.get()) saved.clear();
+        }
       }
       const status = await window.MedWeb.rpc("med_status", {});
       if (!status || typeof status.has_key !== "boolean") throw new Error("status");
-      showForm(!status.has_key);
+      if (status.has_key) show(NEED_LINK);
+      else show("Es la primera vez. Toque el botón para crear el enlace con el que entrará su familia.", "create");
     } catch {
-      waiting(OFFLINE, true);
+      show(OFFLINE, "retry");
     }
   }
 
-  async function submit(e) {
-    e.preventDefault();
-    if (busy) return;
-    const key = $("gate-key").value.trim(), err = $("gate-err");
-    err.textContent = "";
-    if (!key) { err.textContent = "Escriba la clave."; $("gate-key").focus(); return; }
-    if (creating) {
-      if (key.length < MIN) { err.textContent = "La clave debe tener por lo menos " + MIN + " letras o números."; $("gate-key").focus(); return; }
-      if (key !== $("gate-key2").value.trim()) { err.textContent = "Las dos claves no son iguales. Revíselas."; $("gate-key2").focus(); return; }
-    }
-    const label = $("gate-go").textContent;
-    busy = true;
-    $("gate-go").disabled = true;
-    $("gate-go").textContent = "Un momento…";
-    let problem = null;
+  async function create() {
+    $("gate-create").disabled = true;
+    $("gate-err").textContent = "";
     try {
-      if (creating) {
-        const r = await window.MedWeb.rpc("med_setup", { p_key: key });
-        if (!r || r.ok === false) {
-          const status = await window.MedWeb.rpc("med_status", {});
-          if (status && status.has_key) showForm(false, "Alguien ya creó la clave. Pídasela a esa persona y escríbala aquí.");
-          else problem = r && r.code === "long_key" ? "La clave es demasiado larga. Use una más corta."
-            : r && r.code === "weak_key" ? "La clave debe tener por lo menos " + MIN + " letras o números."
-            : "No se pudo crear la clave. Intente de nuevo.";
-        } else {
-          creating = false;
-          await enter(key);
-        }
-      } else {
-        const res = await tryKey(key);
-        if (res === "no_key") showForm(true);
-        else if (res !== true) problem = res === "locked" ? LOCKED : WRONG;
-      }
+      const key = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+      const r = await window.MedWeb.rpc("med_setup", { p_key: key });
+      if (r && r.ok !== false) await enter(key);
+      else if (r && r.code === "already_set") show(NEED_LINK);
+      else $("gate-err").textContent = "No se pudo crear el enlace. Intente de nuevo.";
     } catch {
-      problem = OFFLINE;
+      $("gate-err").textContent = OFFLINE;
     }
-    busy = false;
-    $("gate-go").disabled = false;
-    if ($("gate-go").textContent === "Un momento…") $("gate-go").textContent = label;
-    if (problem) err.textContent = problem;
+    $("gate-create").disabled = false;
   }
 
-  $("gate-form").addEventListener("submit", submit);
   $("gate-retry").addEventListener("click", begin);
-  $("gate-show").addEventListener("change", e => {
-    $("gate-key").type = $("gate-key2").type = e.target.checked ? "text" : "password";
+  $("gate-create").addEventListener("click", create);
+  $("gate-copy").addEventListener("click", async () => {
+    const b = $("gate-copy");
+    try { await navigator.clipboard.writeText(linkFor(current)); b.textContent = "Enlace copiado"; }
+    catch { $("gate-link").select(); b.textContent = "Mantenga presionado el enlace para copiarlo"; }
   });
+  let sure = false;
   $("gate-exit").addEventListener("click", () => {
+    if (!sure) { sure = true; $("gate-exit").textContent = "¿Ya guardó el enlace? Toque otra vez para salir"; return; }
     saved.clear();
+    history.replaceState(null, "", location.pathname);
     try { window.MedWeb.stop(); } finally { location.reload(); }
   });
+  window.addEventListener("hashchange", () => { if (!started) begin(); });
   begin();
 })();
 </script>
