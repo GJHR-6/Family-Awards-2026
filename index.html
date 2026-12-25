@@ -1,0 +1,2046 @@
+<!DOCTYPE html>
+<html lang="es-HN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Cuotas de medicamentos</title>
+</head>
+<body>
+<script>
+window.MED_CFG={"url": "https://xfyfyemujjstoexybsup.supabase.co", "key": "sb_publishable_J-9hvpwiF9GA2WtnHiMtjg_4giyoVKH"};
+</script>
+<script>
+// Adaptador web: ofrece window.claude.use("db"|"user"), lo que src/db.js usa,
+// sobre las funciones med_* de Supabase. Configuración: window.MED_CFG = {url, key}.
+// use() no resuelve hasta que MedWeb.start(clave) funciona.
+(() => {
+  const POLL_MS = 8000, TIMEOUT_MS = 15000;
+  let key = null, cache = null, timer = null, polling = null;
+  let generation = 0, writing = 0, session = 0;
+  let ready, openGate;
+  const listeners = new Set();
+  const resetGate = () => { ready = new Promise((r) => { openGate = r; }); };
+  resetGate();
+
+  const err = (code, message = code) => Object.assign(new Error(message), { code });
+  const clone = (v) => JSON.parse(JSON.stringify(v));
+
+  async function rpc(name, args) {
+    const cfg = window.MED_CFG || {};
+    const abort = new AbortController();
+    const limit = setTimeout(() => abort.abort(), TIMEOUT_MS);
+    try {
+      const res = await fetch(`${String(cfg.url).replace(/\/+$/, "")}/rest/v1/rpc/${name}`, {
+        method: "POST",
+        headers: { apikey: cfg.key, "Content-Type": "application/json" },
+        body: JSON.stringify(args || {}),
+        signal: abort.signal,
+        cache: "no-store",
+      });
+      if (!res.ok) throw err(res.status === 429 ? "resource_exhausted" : "unavailable", `HTTP ${res.status}`);
+      return await res.json();
+    } catch (e) {
+      throw e.code && typeof e.code === "string" ? e : err("unavailable", e.message);
+    } finally {
+      clearTimeout(limit);
+    }
+  }
+
+  // ---- Lectura y avisos ----
+  const meta = { fromCache: false, hasPendingWrites: false };
+  const docSnap = (id, data) => ({
+    id, exists: data !== undefined, data: () => (data === undefined ? undefined : clone(data)), metadata: meta,
+  });
+
+  function deliver(l) {
+    if (!cache) return;
+    const col = cache[l.collection] || {};
+    const value = l.id === null ? col : col[l.id];
+    const text = JSON.stringify(value === undefined ? null : value);
+    if (text === l.last) return;
+    l.last = text;
+    l.next(l.id === null
+      ? { docs: Object.keys(col).sort().map((id) => docSnap(id, col[id])), metadata: meta }
+      : docSnap(l.id, col[l.id]));
+  }
+
+  function deliverAll() {
+    for (const l of listeners) {
+      try { deliver(l); } catch (e) { console.error(e); }
+    }
+  }
+
+  // La clave dejó de valer: es definitivo.
+  function lose() {
+    const gone = [...listeners];
+    listeners.clear();
+    stop();
+    for (const l of gone) if (l.error) l.error(err("revoked"));
+  }
+
+  const hidden = () => typeof document !== "undefined" && document.hidden;
+
+  function schedule() {
+    clearTimeout(timer);
+    timer = null;
+    if (key === null || hidden()) return;
+    timer = setTimeout(refresh, POLL_MS);
+    if (timer && timer.unref) timer.unref();
+  }
+
+  // Una sola lectura a la vez; una respuesta que se cruzó con una escritura se descarta.
+  function refresh() {
+    if (key === null) return Promise.resolve();
+    if (polling) return polling;
+    clearTimeout(timer);
+    const mine = session, gen = generation;
+    let stale = false;
+    polling = (async () => {
+      try {
+        const out = await rpc("med_read", { p_key: key });
+        if (mine !== session) return;
+        stale = gen !== generation || writing > 0;
+        if (out.ok) {
+          if (!stale) { cache = out.docs; deliverAll(); }
+        } else if (out.code === "bad_key" || out.code === "no_key") {
+          lose();
+        }
+      } catch { /* sin red: se reintenta en el próximo turno */ }
+    })().finally(() => {
+      if (mine !== session) return;
+      polling = null;
+      if (stale && writing === 0) refresh();
+      else schedule();
+    });
+    return polling;
+  }
+
+  // ---- Escritura ----
+  async function write(collection, id, data, merge) {
+    if (key === null) throw err("unavailable");
+    const mine = session;
+    generation++;
+    writing++;
+    try {
+      const out = await rpc("med_write", {
+        p_key: key, p_collection: collection, p_id: id, p_data: data, p_merge: merge,
+      });
+      if (!out.ok) {
+        if (out.code === "bad_key" || out.code === "no_key") { lose(); throw err("revoked"); }
+        if (out.code === "locked") throw err("resource_exhausted");
+        if (out.code === "full") throw err("quota_exceeded");
+        // No usar invalid_argument: src/db.js lo toma como "solo lectura".
+        throw err("write_rejected", out.code);
+      }
+      if (mine === session && cache) {
+        const col = cache[collection] || (cache[collection] = {});
+        col[id] = clone(merge ? { ...col[id], ...data } : data);
+        deliverAll();
+      }
+    } finally {
+      writing--;
+      generation++;
+      if (mine === session && writing === 0) refresh();
+    }
+  }
+
+  // ---- Interfaz tipo capability ----
+  function listen(collection, id, next, error) {
+    const l = { collection, id, next, error, last: undefined };
+    listeners.add(l);
+    queueMicrotask(() => { if (listeners.has(l)) deliver(l); });
+    return () => listeners.delete(l);
+  }
+
+  function newId() {
+    const bytes = new Uint8Array(20);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, (b) => (b % 36).toString(36)).join("");
+  }
+
+  const docRef = (collection, id) => ({
+    id,
+    path: `${collection}/${id}`,
+    set: (data) => write(collection, id, data, false),
+    update: (data) => write(collection, id, data, true),
+    onSnapshot: (next, error) => listen(collection, id, next, error),
+  });
+
+  const db = Object.freeze({
+    doc: (path) => docRef(...path.split("/")),
+    collection: (name) => ({
+      path: name,
+      doc: (id) => docRef(name, id || newId()),
+      onSnapshot: (next, error) => listen(name, null, next, error),
+    }),
+  });
+  const user = Object.freeze({ can: async () => true });
+
+  async function use(name) {
+    if (name !== "db" && name !== "user") return null;
+    await ready;
+    return name === "db" ? db : user;
+  }
+
+  // ---- Sesión ----
+  // Resuelve {ok:true}; si no, rechaza con Error y .code (bad_key, locked, no_key, unavailable...).
+  async function start(clave) {
+    stop();
+    const mine = session;
+    const out = await rpc("med_read", { p_key: clave });
+    if (mine !== session) throw err("cancelled");
+    if (!out.ok) throw err(out.code);
+    key = clave;
+    cache = out.docs;
+    for (const l of listeners) l.last = undefined;
+    openGate();
+    deliverAll();
+    schedule();
+    return { ok: true };
+  }
+
+  function stop() {
+    session++;
+    clearTimeout(timer);
+    timer = polling = null;
+    if (key !== null) resetGate();
+    key = cache = null;
+  }
+
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", () => {
+      if (hidden()) { clearTimeout(timer); timer = null; } else refresh();
+    });
+  }
+
+  window.MedWeb = Object.freeze({ rpc, start, stop });
+  window.claude = Object.freeze({ use });
+})();
+</script>
+<style>
+:root{--g-bg:#faf4ee;--g-card:#fffaf6;--g-ink:#4a352d;--g-soft:#77594d;--g-line:#ead7ca;--g-accent:#955139;--g-fill:#f1c6b0;--g-on:#4a281c;--g-warn:#faecdd;--g-red:#9a3f3a;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--g-bg:#231b18;--g-card:#2e2420;--g-ink:#f4e6dd;--g-soft:#cfb7aa;--g-line:#4d3d36;--g-accent:#e8b29a;--g-fill:#d9a088;--g-on:#2e1a12;--g-warn:#3f3126;--g-red:#efa9a2;color-scheme:dark}}
+html{font-size:112.5%;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;background:var(--g-bg);color:var(--g-ink);font-family:"Atkinson Hyperlegible",Verdana,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.5}
+#gate,#gate *,#gate-out,#gate-out *{box-sizing:border-box}
+#gate [hidden],#gate[hidden],#gate-out[hidden]{display:none!important}
+#gate{max-width:28rem;margin:0 auto;padding:2rem .75rem}
+#gate h1{font-size:1.5rem;line-height:1.2;margin:0 0 1rem}
+#gate .card{background:var(--g-card);border:2px solid var(--g-fill);border-radius:.6rem;padding:1rem}
+#gate p{margin:.4rem 0}
+#gate label{display:block;font-weight:700;margin:.8rem 0 .25rem}
+#gate input[type=password],#gate input[type=text]{font:inherit;width:100%;min-height:3.2rem;padding:0 .7rem;border:2px solid var(--g-soft);border-radius:.5rem;background:var(--g-card);color:var(--g-ink)}
+#gate .check{display:flex;align-items:center;gap:.75rem;min-height:3rem;font-weight:400}
+#gate input[type=checkbox]{width:1.6rem;height:1.6rem;flex:none;accent-color:var(--g-accent)}
+#gate button,#gate-out button{font:inherit;font-weight:700;width:100%;min-height:3.2rem;border-radius:.5rem;border:2px solid var(--g-fill);background:var(--g-fill);color:var(--g-on);cursor:pointer;margin-top:.6rem}
+#gate button:disabled{opacity:.5;cursor:wait}
+#gate :focus-visible,#gate-out :focus-visible{outline:3px solid var(--g-accent);outline-offset:3px}
+#gate .soft{color:var(--g-soft);font-size:.95rem}
+#gate .err{color:var(--g-red);font-weight:700}
+#gate .warn{background:var(--g-warn);border-radius:.4rem;padding:.5rem .7rem}
+#gate-out{max-width:34rem;margin:0 auto;padding:0 .75rem 6rem}
+#gate-out button{background:var(--g-card);border-color:var(--g-line);color:var(--g-ink);font-weight:400}
+</style>
+
+<main id="gate">
+  <h1>Cuotas de medicamentos</h1>
+  <div class="card">
+    <p id="gate-msg" role="status">Abriendo…</p>
+    <button type="button" id="gate-retry" hidden>Intentar de nuevo</button>
+    <form id="gate-form" novalidate hidden>
+      <!-- ayuda a que el navegador guarde la clave -->
+      <input type="text" name="username" autocomplete="username" value="grupo" hidden>
+      <label for="gate-key" id="gate-label">Clave del grupo</label>
+      <input type="password" id="gate-key" maxlength="72" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="current-password">
+      <div id="gate-again" hidden>
+        <label for="gate-key2">Escriba la misma clave otra vez</label>
+        <input type="password" id="gate-key2" maxlength="72" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="new-password">
+      </div>
+      <label class="check"><input type="checkbox" id="gate-show"> <span>Ver lo que escribo</span></label>
+      <p class="err" id="gate-err" role="alert"></p>
+      <button type="submit" id="gate-go">Entrar</button>
+    </form>
+  </div>
+</main>
+<div id="gate-out" hidden>
+  <button type="button" id="gate-exit">Salir de este equipo</button>
+</div>
+<template id="med-app">
+<style>
+:root{
+  color-scheme:light;
+  --bg:#faf4ee; --card:#fffaf6; --ink:#4a352d; --soft:#77594d; --line:#ead7ca;
+  --green:#955139; --green-bg:#f7e3d7; --amber:#8a5636; --amber-bg:#faecdd; --red:#9a3f3a; --on:#fffaf6;
+  --fill:#f1c6b0; --on-fill:#4a281c;
+}
+@media (prefers-color-scheme:dark){:root{
+  color-scheme:dark;
+  --bg:#231b18; --card:#2e2420; --ink:#f4e6dd; --soft:#cfb7aa; --line:#4d3d36;
+  --green:#e8b29a; --green-bg:#46322a; --amber:#e6c29c; --amber-bg:#3f3126; --red:#efa9a2; --on:#2e1a12;
+  --fill:#d9a088; --on-fill:#2e1a12;
+}}
+:root[data-theme="light"]{
+  color-scheme:light;
+  --bg:#faf4ee; --card:#fffaf6; --ink:#4a352d; --soft:#77594d; --line:#ead7ca;
+  --green:#955139; --green-bg:#f7e3d7; --amber:#8a5636; --amber-bg:#faecdd; --red:#9a3f3a; --on:#fffaf6;
+  --fill:#f1c6b0; --on-fill:#4a281c;
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#231b18; --card:#2e2420; --ink:#f4e6dd; --soft:#cfb7aa; --line:#4d3d36;
+  --green:#e8b29a; --green-bg:#46322a; --amber:#e6c29c; --amber-bg:#3f3126; --red:#efa9a2; --on:#2e1a12;
+  --fill:#d9a088; --on-fill:#2e1a12;
+}
+html{font-size:112.5%;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Atkinson Hyperlegible",Verdana,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.5}
+#app *{box-sizing:border-box}
+#app [hidden]{display:none!important}
+#app{max-width:34rem;margin:0 auto;padding:1rem .75rem 6rem;overflow-wrap:anywhere}
+#app h1{font-size:1.5rem;line-height:1.2;margin:.25rem 0 1rem}
+#app h2{font-size:1.2rem;line-height:1.3;margin:2rem 0 .6rem}
+#app p{margin:.4rem 0}
+#app h3{font-size:1.05rem;margin:0 0 .4rem}
+.soft{color:var(--soft);font-size:.95rem}
+.money{font-variant-numeric:tabular-nums;white-space:nowrap}
+.box{background:var(--card);border:1px solid var(--line);border-radius:.6rem;padding:.9rem}
+
+#app button,#app select,#app input[type=text]{font:inherit;min-height:3rem;border-radius:.5rem;border:2px solid var(--fill);background:var(--card);color:var(--ink)}
+#app button{font-weight:700;padding:.4rem .9rem;cursor:pointer;color:var(--green)}
+#app button.primary{background:var(--fill);border-color:var(--fill);color:var(--on-fill)}
+#app button.danger{border-color:var(--red);color:var(--red)}
+#app button.plain{border-color:var(--line);color:var(--ink);font-weight:400}
+#app select,#app input[type=text]{border-color:var(--soft);padding:0 .6rem;max-width:100%;width:100%}
+#app :disabled{opacity:.45;cursor:not-allowed}
+#app :focus-visible{outline:3px solid var(--amber);outline-offset:3px}
+.row{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.6rem}
+.row>button{flex:1 1 9rem}
+
+.notice{border:2px solid var(--amber);background:var(--amber-bg);border-radius:.5rem;padding:.6rem .8rem;margin:0 0 .75rem;font-weight:700}
+
+/* etiqueta de farmacia: la cuota */
+.label{background:var(--card);border:2px solid var(--fill);border-radius:.4rem;overflow:hidden}
+.label .top{background:var(--fill);color:var(--on-fill);padding:.55rem .9rem;font-weight:700;display:flex;justify-content:space-between;flex-wrap:wrap;gap:.25rem}
+.label .body{padding:.75rem .9rem .9rem}
+.big{display:block;font-size:clamp(2rem,11vw,3rem);font-weight:700;line-height:1.15;letter-spacing:-.02em}
+.total{border-top:2px dashed var(--line);margin-top:.7rem!important;padding-top:.6rem}
+
+/* pastillero: los meses */
+.pill{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:var(--line);padding:4px;border-radius:.8rem}
+#app .pill button{min-height:5rem;padding:.3rem .1rem;border:3px solid transparent;border-radius:.6rem;background:var(--green-bg);color:var(--ink);font-weight:400;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2}
+#app .pill button[aria-pressed=true]{border-color:var(--green);background:var(--card);font-weight:700}
+.pill b{font-size:1.5rem}
+.pill span{font-size:.8rem}
+.nav{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin:.5rem 0}
+
+.bar{height:1.1rem;background:var(--line);border-radius:1rem;overflow:hidden;margin:.6rem 0}
+.bar i{display:block;height:100%;background:var(--green);width:0}
+.sums{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.25rem 1rem}
+.sums b{display:block;font-size:1.25rem}
+
+#app ul{list-style:none;margin:0;padding:0}
+.person{margin-bottom:.6rem}
+.person.paid{border-color:var(--green);border-width:2px}
+.who{display:flex;justify-content:space-between;flex-wrap:wrap;gap:.25rem .75rem;font-size:1.15rem}
+.who .name{font-weight:700}
+.state{margin:.25rem 0;font-weight:700;color:var(--amber)}
+.paid .state.ok{color:var(--green)}
+.ask{border-top:2px dashed var(--line);margin-top:.7rem;padding-top:.5rem}
+
+#app ul.box{padding:.2rem .9rem}
+#empty{margin-bottom:.6rem}
+#app th,#app td:first-child{overflow-wrap:normal;word-break:keep-all}
+#app th{font-size:.82rem}
+.med{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.25rem .75rem;padding:.55rem 0;border-bottom:1px solid var(--line)}
+.med:last-child{border-bottom:0}
+.drug{margin-bottom:.6rem}
+.drug.off{border-style:dashed;border-width:2px}
+.drug .who{font-size:1.05rem}
+.drug .cost{font-weight:700;font-size:1.2rem}
+.buy{background:var(--amber-bg);border-radius:.4rem;padding:.35rem .6rem}
+#app .drug>button,#app #med-open{width:100%;margin-top:.5rem}
+.stack{display:grid;gap:.5rem;margin-top:.6rem}
+.warn{border-left:.35rem solid var(--amber);padding-left:.6rem;font-weight:700}
+.err{color:var(--red);font-weight:700}
+#app table{width:100%;border-collapse:collapse;font-size:.95rem}
+#app th,#app td{padding:.5rem .25rem;text-align:right;border-bottom:1px solid var(--line);vertical-align:bottom}
+#app th:first-child,#app td:first-child{text-align:left}
+#app tr.me{background:var(--green-bg);font-weight:700}
+
+#app details{margin-top:2rem}
+#app summary{font-size:1.2rem;font-weight:700;min-height:3rem;cursor:pointer;padding:.6rem 0}
+#app label{display:block;font-weight:700;margin:.8rem 0 .25rem}
+#app label.check{display:flex;gap:.75rem;align-items:center;min-height:3rem}
+#app input[type=checkbox]{width:1.6rem;height:1.6rem;flex:none;accent-color:var(--green)}
+.two{display:grid;grid-template-columns:3fr 2fr;gap:.5rem}
+#toast{position:fixed;left:.75rem;right:.75rem;bottom:calc(.75rem + env(safe-area-inset-bottom,0px));max-width:32rem;margin:0 auto;background:var(--ink);color:var(--bg);padding:.75rem 1rem;border-radius:.5rem;font-weight:700;z-index:5;pointer-events:none}
+#toast:empty{display:none}
+</style>
+
+<main id="app">
+  <h1>Cuotas de medicamentos</h1>
+
+  <div id="notices" aria-live="polite">
+    <p class="notice" id="n-load" hidden></p>
+    <p class="notice" id="n-ro" hidden></p>
+    <p class="notice" id="n-err" hidden></p>
+  </div>
+
+  <section class="label" id="label" aria-live="polite" aria-labelledby="h-month">
+    <div class="top"><span id="h-month"></span><span id="h-budget"></span></div>
+    <div class="body">
+      <p id="h-lead"></p>
+      <strong class="big money" id="h-share"></strong>
+      <p class="soft" id="h-cent" hidden></p>
+      <p class="total">Total del mes: <b class="money" id="h-total"></b></p>
+    </div>
+  </section>
+
+  <section aria-labelledby="t-months">
+    <h2 id="t-months">Elija el mes</h2>
+    <div class="pill" id="pill"></div>
+    <div class="nav">
+      <button type="button" class="plain" id="prev">Mes anterior</button>
+      <button type="button" class="plain" id="next">Mes siguiente</button>
+    </div>
+    <select id="jump" aria-label="Ir a cualquier mes"></select>
+  </section>
+
+  <section id="progress" aria-labelledby="t-prog" hidden>
+    <h2 id="t-prog">Lo que se ha juntado este mes</h2>
+    <div class="box">
+      <div class="bar" id="bar" role="progressbar" aria-label="Dinero juntado" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+      <div class="sums">
+        <span>Juntado<b class="money" id="s-got"></b></span>
+        <span>Falta juntar<b class="money" id="s-left"></b></span>
+      </div>
+      <p id="s-extra" hidden></p>
+    </div>
+  </section>
+
+  <section aria-labelledby="t-people">
+    <h2 id="t-people">Personas que pagan</h2>
+
+    <div class="box" id="empty">
+      <p id="empty-text"></p>
+      <label for="sim">Ver cuánto sería entre</label>
+      <select id="sim"></select>
+    </div>
+
+    <ul id="people"></ul>
+
+    <form class="box" id="add" novalidate>
+      <label for="add-name" style="margin-top:0">Agregar una persona</label>
+      <input type="text" id="add-name" maxlength="40" autocomplete="off" aria-describedby="add-help">
+      <p class="soft" id="add-help"></p>
+      <div class="row"><button type="submit" class="primary" id="add-btn">Agregar persona</button></div>
+    </form>
+
+    <div class="box" id="gone" hidden style="margin-top:.6rem">
+      <h3 id="t-gone">Personas quitadas</h3>
+      <ul id="gone-list" aria-labelledby="t-gone"></ul>
+    </div>
+  </section>
+
+  <section aria-labelledby="t-meds">
+    <h2 id="t-meds">Medicamentos</h2>
+    <p class="soft" id="meds-sub"></p>
+    <ul id="meds"></ul>
+    <p class="box" id="meds-none" hidden>No hay medicamentos en este mes.</p>
+    <div id="off" hidden>
+      <h3 id="t-off" style="margin-top:1rem">No se pagan este mes</h3>
+      <ul id="meds-off" aria-labelledby="t-off"></ul>
+    </div>
+    <button type="button" class="primary" id="med-open" aria-expanded="false">Agregar medicamento</button>
+    <p class="soft" id="med-full" hidden>Ya hay 40 medicamentos, que es el máximo.</p>
+    <div class="box" id="med-new" hidden style="margin-top:.6rem"></div>
+  </section>
+
+  <section aria-labelledby="t-table">
+    <h2 id="t-table">Cuánto toca según las personas</h2>
+    <div class="box">
+      <table>
+        <thead><tr><th scope="col">Personas</th><th scope="col" id="th-month">Cada una paga</th></tr></thead>
+        <tbody id="table"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <details>
+    <summary>Ajustes para todo el grupo</summary>
+    <div class="box">
+      <label for="weeks" style="margin-top:0">Cómo contar las compras semanales</label>
+      <select id="weeks">
+        <option value="4.33">4.33 semanas por mes</option>
+        <option value="4">4 semanas por mes</option>
+      </select>
+      <div class="ask" id="cfg-ask" hidden>
+        <p id="cfg-q"></p>
+        <div class="row">
+          <button type="button" class="primary" id="cfg-yes">Sí, cambiar</button>
+          <button type="button" class="plain" id="cfg-no">Cancelar</button>
+        </div>
+      </div>
+      <label for="sm">Mes en que empieza el Mes 1</label>
+      <div class="two">
+        <select id="sm"></select>
+        <select id="sy" aria-label="Año en que empieza el Mes 1"></select>
+      </div>
+      <div class="row"><button type="button" id="start-btn">Guardar mes de inicio</button></div>
+      <div class="ask" id="start-ask" hidden>
+        <p id="start-q"></p>
+        <div class="row">
+          <button type="button" class="primary" id="start-yes">Sí, cambiar</button>
+          <button type="button" class="plain" id="start-no">Cancelar</button>
+        </div>
+      </div>
+    </div>
+  </details>
+
+  <section aria-labelledby="t-notes">
+    <h2 id="t-notes">Para tener en cuenta</h2>
+    <div class="box">
+      <p>Si el médico cambia, agrega o quita un medicamento, anótelo en <b>Medicamentos</b> diciendo desde qué mes.</p>
+      <p>Lo que se compra cada varios meses conviene irlo guardando cada mes, para que no caiga todo de golpe.</p>
+      <p id="note-weeks"></p>
+    </div>
+  </section>
+
+  <div id="toast" role="status"></div>
+</main>
+<script>
+/* Cálculos puros. Todo el dinero en centavos enteros. */
+const Calc = (() => {
+  const DEFAULT_CONFIG = Object.freeze({ weeks: "4.33", startMonth: null });
+
+  // Medicamentos de fábrica (ids fijos). Nunca se siembran en la db.
+  const med = (order, id, name, cycle, cents, to = null) => Object.freeze({
+    id, name, cycle, order,
+    prices: Object.freeze([Object.freeze({ from: 1, cents })]),
+    ranges: Object.freeze([Object.freeze({ from: 1, to })]),
+  });
+  const DEFAULT_MEDS = Object.freeze([]);
+
+  const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
+    "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+
+  const weeksKey = (config) => String(config && config.weeks) === "4" ? "4" : "4.33";
+
+  // División entera redondeada half-up (valores no negativos).
+  const divRound = (num, den) => Math.floor((2 * num + den) / (2 * den));
+
+  const copyMed = (m) => ({
+    ...m,
+    prices: (m.prices || []).map((p) => ({ ...p })),
+    ranges: (m.ranges || []).map((r) => ({ ...r })),
+  });
+
+  // Un documento de la db reemplaza entero al default con el mismo id; deleted:true lo oculta.
+  // dbMeds: arreglo [{id,...}] u objeto {id: documento}.
+  function mergeMeds(defaults, dbMeds) {
+    const byId = new Map((defaults || []).map((m) => [m.id, m]));
+    const docs = Array.isArray(dbMeds)
+      ? dbMeds
+      : Object.entries(dbMeds || {}).map(([id, d]) => ({ ...d, id }));
+    for (const d of docs) if (d && d.id != null) byId.set(d.id, d);
+    return [...byId.values()].filter((m) => m.deleted !== true).map(copyMed).sort(byOrder);
+  }
+
+  const isActiveIn = (m, monthIndex) =>
+    (m.ranges || []).some((r) => monthIndex >= r.from && (r.to == null || monthIndex <= r.to));
+
+  // Entrada de precio vigente: la de mayor `from` <= mes; antes de la primera, la primera.
+  function entryFor(m, monthIndex) {
+    const prices = [...(m.prices || [])].sort((a, b) => a.from - b.from);
+    let current = prices[0];
+    for (const p of prices) if (p.from <= monthIndex) current = p;
+    return current;
+  }
+
+  const priceFor = (m, monthIndex) => (entryFor(m, monthIndex) || { cents: 0 }).cents;
+
+  // Cada entrada puede traer su ciclo; si falta, vale el del medicamento.
+  const cycleFor = (m, monthIndex) => {
+    const entry = entryFor(m, monthIndex);
+    return entry && entry.cycle != null ? entry.cycle : m.cycle;
+  };
+
+  // Costo mensual con el precio vigente, esté o no activo ese mes.
+  function monthlyCost(m, monthIndex, config) {
+    const price = priceFor(m, monthIndex);
+    const cycle = cycleFor(m, monthIndex);
+    if (cycle === "w") {
+      return weeksKey(config) === "4" ? price * 4 : divRound(price * 52, 12);
+    }
+    return divRound(price, Number(cycle) || 1);
+  }
+
+  // Todos los medicamentos (no eliminados) con su estado y costo en ese mes.
+  function medsFor(monthIndex, config, meds = DEFAULT_MEDS) {
+    return meds.filter((m) => m.deleted !== true).map((m) => ({
+      ...copyMed(m),
+      active: isActiveIn(m, monthIndex),
+      priceCents: priceFor(m, monthIndex),
+      cycleNow: cycleFor(m, monthIndex), // `cycle` sigue siendo el base
+      costCents: monthlyCost(m, monthIndex, config),
+    })).sort(byOrder);
+  }
+
+  function budgetFor(monthIndex, config, meds) {
+    const list = medsFor(monthIndex, config, meds).filter((m) => m.active);
+    return { totalCents: list.reduce((s, m) => s + m.costCents, 0), meds: list };
+  }
+
+  const isActive = (m) => m.active !== false;
+
+  function byOrder(a, b) {
+    const d = (Number(a.order) || 0) - (Number(b.order) || 0);
+    if (d !== 0) return d;
+    const x = String(a.id), y = String(b.id);
+    return x < y ? -1 : x > y ? 1 : 0;
+  }
+
+  // Reparto exacto entre los miembros activos: los primeros (total % n) pagan 1 centavo más.
+  function split(totalCents, members) {
+    const list = (members || []).filter(isActive).sort(byOrder);
+    const n = list.length;
+    if (n === 0) return [];
+    const base = Math.floor(totalCents / n);
+    const extra = totalCents - base * n;
+    return list.map((m, i) => ({ memberId: m.id, cents: base + (i < extra ? 1 : 0) }));
+  }
+
+  // Cuota por persona redondeada half-up (solo informativa), con el total del mes.
+  function tableByPeople(monthIndex, config, meds, max = 6) {
+    const total = budgetFor(monthIndex, config, meds).totalCents;
+    const rows = [];
+    for (let n = 1; n <= max; n++) rows.push({ n, cents: divRound(total, n) });
+    return rows;
+  }
+
+  function monthSummary(monthIndex, config, members, payments, meds) {
+    const totalCents = budgetFor(monthIndex, config, meds).totalCents;
+
+    // Pagos marcados como pagados en este mes, por miembro (incluye inactivos).
+    const paidBy = new Map();
+    let collectedCents = 0;
+    for (const [key, p] of Object.entries(payments || {})) {
+      if (!p || p.paid !== true) continue;
+      const cut = key.indexOf("_");
+      const month = Number(p.month != null ? p.month : key.slice(0, cut));
+      if (month !== Number(monthIndex)) continue;
+      const memberId = p.memberId != null ? p.memberId : key.slice(cut + 1);
+      const amount = Number.isFinite(p.amountCents) ? p.amountCents : 0;
+      paidBy.set(memberId, (paidBy.get(memberId) || 0) + amount);
+      collectedCents += amount;
+    }
+
+    const share = (memberId, cents) => {
+      const paid = paidBy.has(memberId);
+      const paidCents = paid ? paidBy.get(memberId) : 0;
+      return { memberId, cents, paid, paidCents, balanceCents: cents - paidCents };
+    };
+
+    const shares = split(totalCents, members).map((s) => share(s.memberId, s.cents));
+    for (const m of (members || []).filter((m) => !isActive(m) && paidBy.has(m.id)).sort(byOrder)) {
+      shares.push({ ...share(m.id, 0), inactive: true });
+    }
+
+    return {
+      totalCents,
+      shares,
+      collectedCents,
+      pendingCents: Math.max(0, totalCents - collectedCents),
+    };
+  }
+
+  function formatL(cents) {
+    const v = Math.round(Number(cents) || 0);
+    const abs = Math.abs(v);
+    const units = String(Math.floor(abs / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    const dec = String(abs % 100).padStart(2, "0");
+    return `${v < 0 ? "-" : ""}L. ${units}.${dec}`;
+  }
+
+  function monthLabel(monthIndex, config) {
+    const label = `Mes ${monthIndex}`;
+    const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec((config && config.startMonth) || "");
+    if (!m) return label;
+    const abs = Number(m[1]) * 12 + Number(m[2]) - 1 + (monthIndex - 1);
+    return `${label} · ${MONTHS[abs % 12]} ${Math.floor(abs / 12)}`;
+  }
+
+  return { DEFAULT_CONFIG, DEFAULT_MEDS, mergeMeds, isActiveIn, priceFor, cycleFor, monthlyCost, medsFor, budgetFor, split, tableByPeople, monthSummary, formatL, monthLabel };
+})();
+if (typeof module !== "undefined") module.exports = Calc;
+</script>
+<script>
+// Store: datos compartidos sobre el capability `db` de artifacts. Sin DOM.
+// Colecciones: config/main, members/{id}, payments/{mes}_{memberId}, meds/{id}.
+// Necesita Calc (cargado antes) para los medicamentos de fábrica y su mezcla.
+// Nunca escribe al cargar: solo por una acción explícita de la persona.
+const Store = (() => {
+  const C = typeof Calc !== "undefined" ? Calc : require("./calc.js");
+  const DEFAULTS = { weeks: "4.33", startMonth: null };
+  const MAX_MEDS = 40, MAX_MED_NAME = 60, MAX_PRICE_CENTS = 100000000;
+  const MAX_NAME = 40, MAX_ACTIVE = 20, MAX_MONTH = 24, SLOW_MS = 10000;
+  const MSG = {
+    local: "Sin conexión a los datos compartidos; nada se guarda",
+    loading: "Todavía se están cargando los datos. Intente en un momento.",
+    readonly: "Solo lectura: no tiene permiso para hacer cambios.",
+    slow: "Todavía no se pueden leer los datos compartidos. Lo que ve puede estar incompleto o desactualizado.",
+    lost: "Se perdió la conexión con los datos compartidos. Vuelva a abrir la página.",
+    busy: "Demasiados cambios seguidos. Espere un momento e intente de nuevo.",
+    full: "La base de datos está llena; no se pudo guardar.",
+    failed: "No se pudo guardar. Intente de nuevo.",
+  };
+
+  let db = null, mode = null, initPromise = null, slowTimer = null;
+  let perm;                 // undefined: sin respuesta aún; true/false/null según user.can
+  let denied = false;       // una escritura válida fue rechazada
+  let dead = false;         // una suscripción terminó con error
+  let error = null;
+  let config = { ...DEFAULTS }, configExists = false;
+  const members = new Map(), payments = new Map(), medDocs = new Map();
+  const shown = { config: false, members: false, payments: false, meds: false };     // hay algo que mostrar
+  const confirmed = { config: false, members: false, payments: false, meds: false }; // el servidor respondió
+  const subscribers = new Set();
+  const queues = new Map(); // una escritura a la vez por documento
+  let pendingAdds = 0, pendingMeds = 0;
+
+  const all = (o) => o.config && o.members && o.payments && o.meds;
+  const byOrder = (a, b) => a.order - b.order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  const canWrite = () =>
+    mode === "live" && !dead && !denied && all(confirmed) && (perm === true || perm === null);
+
+  const mergedMeds = () => C.mergeMeds(C.DEFAULT_MEDS, [...medDocs.values()]);
+
+  function state() {
+    return {
+      loading: mode !== "local" && !dead && !all(shown),
+      // hay datos (de caché) pero aún no se sabe si se puede escribir: no es "solo lectura"
+      syncing: mode === "live" && !dead && !denied && perm !== false &&
+        (perm === undefined || !all(confirmed)),
+      error,
+      mode, // null mientras se conecta
+      canWrite: canWrite(),
+      config: { ...config },
+      members: [...members.values()].map((m) => ({ ...m })).sort(byOrder), // incluye inactivos
+      payments: Object.fromEntries([...payments].map(([k, v]) => [k, { ...v }])),
+      meds: mergedMeds(), // sin los eliminados; de fábrica aunque no haya conexión
+    };
+  }
+
+  function notify(cb) {
+    try { cb(state()); } catch (e) { console.error(e); }
+  }
+  const emit = () => subscribers.forEach(notify);
+
+  const validMonth = (s) => typeof s === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(s);
+
+  function readConfig(d) {
+    return {
+      weeks: d.weeks === "4" || d.weeks === "4.33" ? d.weeks : DEFAULTS.weeks,
+      startMonth: validMonth(d.startMonth) ? d.startMonth : null,
+    };
+  }
+
+  function stopTimer() {
+    if (slowTimer !== null) clearTimeout(slowTimer);
+    slowTimer = null;
+  }
+
+  // Un snapshot vacío que viene de caché no dice que la base esté vacía.
+  function accept(key, snap, isEmpty) {
+    const meta = snap.metadata || {};
+    if (isEmpty && meta.fromCache && !meta.hasPendingWrites) return false;
+    shown[key] = true;
+    if (!meta.fromCache) confirmed[key] = true;
+    return true;
+  }
+
+  function afterSnapshot() {
+    if (all(confirmed) && !dead) {
+      stopTimer();
+      error = null;
+    }
+    emit();
+  }
+
+  function onConfig(snap) {
+    if (!accept("config", snap, !snap.exists)) return;
+    configExists = snap.exists;
+    config = snap.exists ? readConfig(snap.data()) : { ...DEFAULTS };
+    afterSnapshot();
+  }
+
+  function onMembers(snap) {
+    if (!accept("members", snap, snap.docs.length === 0)) return;
+    members.clear();
+    for (const doc of snap.docs) {
+      const d = doc.data();
+      members.set(doc.id, {
+        id: doc.id,
+        name: String(d.name ?? "").slice(0, MAX_NAME),
+        order: Number(d.order) || 0,
+        active: d.active !== false,
+      });
+    }
+    afterSnapshot();
+  }
+
+  function onPayments(snap) {
+    if (!accept("payments", snap, snap.docs.length === 0)) return;
+    payments.clear();
+    for (const doc of snap.docs) {
+      const d = doc.data();
+      payments.set(doc.id, {
+        month: Number(d.month),
+        memberId: String(d.memberId),
+        paid: d.paid === true,
+        amountCents: Number.isSafeInteger(d.amountCents) && d.amountCents > 0 ? d.amountCents : 0,
+        at: Number(d.at) || 0,
+      });
+    }
+    afterSnapshot();
+  }
+
+  const validCycle = (c) => c === "w" || (Number.isInteger(c) && c >= 1 && c <= 12);
+  const validMonthIndex = (m) => Number.isInteger(m) && m >= 1 && m <= MAX_MONTH;
+  const validPrice = (c) => Number.isSafeInteger(c) && c > 0 && c <= MAX_PRICE_CENTS;
+
+  // Un documento mal formado se ignora (queda el de fábrica, si lo hay).
+  function readMed(id, d) {
+    if (d.deleted === true) return { id, deleted: true };
+    if (typeof d.name !== "string" || !validCycle(d.cycle) || !Array.isArray(d.prices) || !Array.isArray(d.ranges)) return null;
+    const prices = d.prices.filter((p) => p && validMonthIndex(p.from) && validPrice(p.cents))
+      .map((p) => validCycle(p.cycle) ? { from: p.from, cents: p.cents, cycle: p.cycle } : { from: p.from, cents: p.cents });
+    if (!prices.length) return null;
+    const ranges = d.ranges
+      .filter((r) => r && validMonthIndex(r.from) && (r.to === null || (validMonthIndex(r.to) && r.to >= r.from)))
+      .map((r) => ({ from: r.from, to: r.to }));
+    return { id, name: d.name.slice(0, MAX_MED_NAME), cycle: d.cycle, order: Number(d.order) || 0, prices, ranges };
+  }
+
+  function onMeds(snap) {
+    if (!accept("meds", snap, snap.docs.length === 0)) return;
+    medDocs.clear();
+    for (const doc of snap.docs) {
+      const med = readMed(doc.id, doc.data());
+      if (med) medDocs.set(doc.id, med);
+    }
+    afterSnapshot();
+  }
+
+  function onListenError() {
+    dead = true;
+    stopTimer();
+    error = MSG.lost;
+    emit();
+  }
+
+  function goLocal() {
+    db = null;
+    mode = "local";
+    error = null;
+    stopTimer();
+  }
+
+  function runtime() {
+    if (typeof window !== "undefined" && window.claude) return window.claude;
+    return typeof claude !== "undefined" ? claude : null;
+  }
+
+  async function use(name) {
+    try {
+      const rt = runtime();
+      return rt && typeof rt.use === "function" ? await rt.use(name) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function readPermission() {
+    const user = await use("user");
+    let answer = null;
+    try {
+      if (user && typeof user.can === "function") answer = await user.can("data.write");
+    } catch { /* sin respuesta: decide la primera escritura */ }
+    perm = answer === true || answer === false ? answer : null;
+    emit();
+  }
+
+  async function connect() {
+    slowTimer = setTimeout(() => {
+      slowTimer = null;
+      error = MSG.slow;
+      emit();
+    }, SLOW_MS);
+    db = await use("db");
+    if (!db) {
+      goLocal();
+      emit();
+      return { mode };
+    }
+    mode = "live";
+    readPermission();
+    try {
+      db.doc("config/main").onSnapshot(onConfig, onListenError);
+      db.collection("members").onSnapshot(onMembers, onListenError);
+      db.collection("payments").onSnapshot(onPayments, onListenError);
+      db.collection("meds").onSnapshot(onMeds, onListenError);
+      emit();
+    } catch {
+      onListenError();
+    }
+    return { mode };
+  }
+
+  function init() {
+    if (!initPromise) initPromise = connect();
+    return initPromise;
+  }
+
+  function subscribe(cb) {
+    subscribers.add(cb);
+    notify(cb);
+    return () => subscribers.delete(cb);
+  }
+
+  const fail = (msg) => ({ ok: false, error: msg });
+
+  function blocked() {
+    if (mode === "local") return fail(MSG.local);
+    if (dead) return fail(MSG.lost);
+    if (denied || perm === false) return fail(MSG.readonly);
+    if (!canWrite()) return fail(MSG.loading);
+    return null;
+  }
+
+  // Ejecuta una escritura ya validada, en serie por documento.
+  function write(path, op) {
+    const run = async () => {
+      const stop = blocked(); // pudo cambiar mientras esperaba turno
+      if (stop) return stop;
+      for (let attempt = 0; ; attempt++) {
+        try {
+          await op();
+          return { ok: true };
+        } catch (e) {
+          const code = e && e.code;
+          if (code === "unavailable" && attempt === 0) {
+            await new Promise((r) => setTimeout(r, 300 + Math.random() * 500));
+            continue;
+          }
+          if (code === "invalid_argument") {
+            denied = true;
+            emit();
+            return fail(MSG.readonly);
+          }
+          if (code === "revoked" || code === "not_granted" || code === "capability_disabled" || code === "capability_removed") {
+            onListenError();
+            return fail(MSG.lost);
+          }
+          if (code === "resource_exhausted") return fail(MSG.busy);
+          if (code === "quota_exceeded") return fail(MSG.full);
+          return fail(MSG.failed);
+        }
+      }
+    };
+    const next = (queues.get(path) || Promise.resolve()).then(run);
+    queues.set(path, next);
+    return next;
+  }
+
+  const cleanName = (name) =>
+    typeof name === "string" ? name.trim().slice(0, MAX_NAME).trim() : "";
+
+  async function addMember(name) {
+    const stop = blocked();
+    if (stop) return stop;
+    const clean = cleanName(name);
+    if (!clean) return fail("Escriba un nombre.");
+    const active = [...members.values()].filter((m) => m.active).length;
+    if (active + pendingAdds >= MAX_ACTIVE) return fail(`Máximo ${MAX_ACTIVE} personas.`);
+    const ref = db.collection("members").doc();
+    pendingAdds++;
+    try {
+      return await write(ref.path, () => ref.set({ name: clean, order: Date.now(), active: true }));
+    } finally {
+      pendingAdds--;
+    }
+  }
+
+  async function renameMember(id, name) {
+    const stop = blocked();
+    if (stop) return stop;
+    const clean = cleanName(name);
+    if (!clean) return fail("Escriba un nombre.");
+    const m = members.get(id);
+    if (!m || !m.active) return fail("Esa persona ya no está en la lista.");
+    return write(`members/${id}`, () => db.doc(`members/${id}`).update({ name: clean }));
+  }
+
+  // Baja lógica: no se borra la persona ni sus pagos.
+  async function removeMember(id) {
+    const stop = blocked();
+    if (stop) return stop;
+    if (!members.has(id)) return fail("Esa persona ya no está en la lista.");
+    return write(`members/${id}`, () => db.doc(`members/${id}`).update({ active: false }));
+  }
+
+  async function restoreMember(id) {
+    const stop = blocked();
+    if (stop) return stop;
+    const m = members.get(id);
+    if (!m) return fail("Esa persona ya no está en la lista.");
+    if (m.active) return { ok: true };
+    const active = [...members.values()].filter((x) => x.active).length;
+    if (active + pendingAdds >= MAX_ACTIVE) return fail(`Máximo ${MAX_ACTIVE} personas.`);
+    pendingAdds++;
+    try {
+      return await write(`members/${id}`, () => db.doc(`members/${id}`).update({ active: true }));
+    } finally {
+      pendingAdds--;
+    }
+  }
+
+  async function setPaid(monthIndex, memberId, paid, amountCents) {
+    const stop = blocked();
+    if (stop) return stop;
+    if (!Number.isInteger(monthIndex) || monthIndex < 1 || monthIndex > MAX_MONTH) return fail("Mes no válido.");
+    if (!members.has(memberId)) return fail("Esa persona ya no está en la lista.");
+    if (typeof paid !== "boolean") return fail("Estado de pago no válido.");
+    if (paid && (!Number.isSafeInteger(amountCents) || amountCents < 0)) return fail("Monto no válido.");
+    const path = `payments/${monthIndex}_${memberId}`;
+    return write(path, () => db.doc(path).set({
+      month: monthIndex, memberId, paid, amountCents: paid ? amountCents : 0, at: Date.now(),
+    }));
+  }
+
+  async function setConfig(partial) {
+    const stop = blocked();
+    if (stop) return stop;
+    const patch = {};
+    for (const [k, v] of Object.entries(partial || {})) {
+      const ok =
+        (k === "weeks" && (v === "4.33" || v === "4")) ||
+        (k === "startMonth" && (v === null || validMonth(v)));
+      if (!ok) return fail("Ajuste no válido.");
+      patch[k] = v;
+    }
+    if (!Object.keys(patch).length) return { ok: true };
+    return write("config/main", async () => {
+      const ref = db.doc("config/main");
+      if (configExists) return ref.update(patch);
+      await ref.set({ ...config, ...patch });
+      configExists = true;
+    });
+  }
+
+  // ---- Medicamentos: cada cambio guarda el documento completo (set). ----
+  const MED_GONE = "Ese medicamento ya no está en la lista.";
+  const BAD_MONTH = "Mes no válido.";
+
+  function medFields(fields, required) {
+    const out = {};
+    if (required || fields.name !== undefined) {
+      const name = typeof fields.name === "string" ? fields.name.trim() : "";
+      if (!name) return { error: "Escriba el nombre del medicamento." };
+      if (name.length > MAX_MED_NAME) return { error: `El nombre no puede pasar de ${MAX_MED_NAME} letras.` };
+      out.name = name;
+    }
+    if (required || fields.cycle !== undefined) {
+      if (!validCycle(fields.cycle)) return { error: "Elija cada cuánto se compra: semanal o de 1 a 12 meses." };
+      out.cycle = fields.cycle;
+    }
+    if (required || fields.priceCents !== undefined) {
+      if (!validPrice(fields.priceCents)) return { error: "El precio debe ser mayor que 0 y no pasar de L. 1,000,000." };
+      out.priceCents = fields.priceCents;
+    }
+    return { fields: out };
+  }
+
+  function saveMed(id, doc) {
+    const ref = db.doc(`meds/${id}`);
+    return ref.set(doc).then(() => { medDocs.set(id, { ...doc, id }); });
+  }
+
+  const docOf = ({ id, ...doc }) => doc;
+
+  // `change(med)` se evalúa al llegar el turno, sobre lo último guardado.
+  // Devuelve el medicamento nuevo, null si no hay nada que guardar, o {error}.
+  async function changeMed(id, change) {
+    const stop = blocked();
+    if (stop) return stop;
+    let problem = null;
+    const result = await write(`meds/${id}`, async () => {
+      const med = mergedMeds().find((m) => m.id === id);
+      const next = med ? change(med) : { error: MED_GONE };
+      if (next && next.error) { problem = next.error; return; }
+      if (next) { await saveMed(id, docOf(next)); emit(); }
+    });
+    return problem ? fail(problem) : result;
+  }
+
+  async function addMed(fields, month) {
+    const stop = blocked();
+    if (stop) return stop;
+    if (!validMonthIndex(month)) return fail(BAD_MONTH);
+    const v = medFields(fields || {}, true);
+    if (v.error) return fail(v.error);
+    if (mergedMeds().length + pendingMeds >= MAX_MEDS) return fail(`Máximo ${MAX_MEDS} medicamentos.`);
+    const { name, cycle, priceCents } = v.fields;
+    const id = db.collection("meds").doc().id;
+    const doc = {
+      name, cycle, order: Date.now(),
+      prices: [{ from: month, cents: priceCents, cycle }],
+      ranges: [{ from: month, to: null }],
+    };
+    pendingMeds++;
+    try {
+      return await write(`meds/${id}`, async () => { await saveMed(id, doc); emit(); });
+    } finally {
+      pendingMeds--;
+    }
+  }
+
+  // Precio y ciclo nuevos rigen desde `month`; los meses anteriores conservan los suyos.
+  // Solo llegan los campos modificados; si nada cambia ese mes, no se tocan los precios.
+  async function editMed(id, fields, month) {
+    const stop = blocked();
+    if (stop) return stop;
+    if (!validMonthIndex(month)) return fail(BAD_MONTH);
+    const v = medFields(fields || {}, false);
+    if (v.error) return fail(v.error);
+    const { name, cycle, priceCents } = v.fields;
+    return changeMed(id, (med) => {
+      const next = { ...med };
+      if (name !== undefined) next.name = name;
+      const oldCents = C.priceFor(med, month), oldCycle = C.cycleFor(med, month);
+      const cents = priceCents === undefined ? oldCents : priceCents;
+      const newCycle = cycle === undefined ? oldCycle : cycle;
+      const newEntry = cents !== oldCents || newCycle !== oldCycle;
+      if (newEntry) {
+        next.prices = [
+          ...med.prices.filter((p) => p.from < month).map((p) => ({ ...p, cycle: C.cycleFor(med, p.from) })),
+          { from: month, cents, cycle: newCycle },
+        ];
+      }
+      return newEntry || next.name !== med.name ? next : null;
+    });
+  }
+
+  // Los tramos recortados para que terminen antes de `month`.
+  const before = (ranges, month) => ranges
+    .filter((r) => r.from < month)
+    .map((r) => ({ from: r.from, to: r.to === null || r.to >= month ? month - 1 : r.to }))
+    .sort((a, b) => a.from - b.from);
+
+  async function disableMed(id, month) {
+    const stop = blocked();
+    if (stop) return stop;
+    if (!validMonthIndex(month)) return fail(BAD_MONTH);
+    return changeMed(id, (med) => ({ ...med, ranges: before(med.ranges, month) }));
+  }
+
+  async function enableMed(id, month) {
+    const stop = blocked();
+    if (stop) return stop;
+    if (!validMonthIndex(month)) return fail(BAD_MONTH);
+    return changeMed(id, (med) => {
+      const ranges = before(med.ranges, month);
+      const last = ranges[ranges.length - 1];
+      if (last && last.to === month - 1) last.to = null;
+      else ranges.push({ from: month, to: null });
+      return { ...med, ranges };
+    });
+  }
+
+  // Fija (o quita, con null) el último mes. Actúa sobre el tramo que empieza antes
+  // de ese mes y descarta los posteriores.
+  async function setMedEnd(id, endMonth) {
+    const stop = blocked();
+    if (stop) return stop;
+    if (endMonth !== null && !validMonthIndex(endMonth)) return fail(BAD_MONTH);
+    return changeMed(id, (med) => {
+      const ranges = [...med.ranges].sort((a, b) => a.from - b.from)
+        .filter((r) => endMonth === null || r.from <= endMonth);
+      if (!ranges.length) return { error: "Ese medicamento no está activo antes de ese mes. Use Reactivar." };
+      ranges[ranges.length - 1] = { from: ranges[ranges.length - 1].from, to: endMonth };
+      return { ...med, ranges };
+    });
+  }
+
+  // Lo quita de todos los meses (baja lógica). Los pagos marcados no se tocan.
+  async function removeMed(id) {
+    return changeMed(id, (med) => ({ ...med, deleted: true }));
+  }
+
+  return {
+    init, subscribe, addMember, renameMember, removeMember, restoreMember, setPaid, setConfig,
+    addMed, editMed, disableMed, enableMed, setMedEnd, removeMed,
+  };
+})();
+if (typeof module !== "undefined") module.exports = Store;
+</script>
+<script>
+(() => {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const MAX_MONTH = 24, MAX_PEOPLE = 20, MAX_MEDS = 40, MAX_PRICE = 100000000;
+  const MONTHS = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+
+  let state = { loading: true, syncing: false, error: null, mode: null, canWrite: false, config: null, members: [], payments: {}, meds: undefined };
+  let month = 1, monthChosen = false, sim = 3, toastTimer = 0;
+  let startDirty = false;
+  let pendingCfg = null;           // cambio de weeks esperando confirmación
+  const goneRows = new Map();      // memberId -> fila de "Personas quitadas"
+  const busy = new Set();          // claves de escrituras en curso
+  const cards = new Map();         // memberId -> tarjeta (se reutiliza para no perder el foco)
+
+  const cfg = () => Object.assign({}, Calc.DEFAULT_CONFIG, state.config || {});
+  const meds = () => state.meds || Calc.DEFAULT_MEDS;
+  const drugs = new Map();         // medId -> tarjeta de medicamento
+  let newForm = null;
+  const money = c => Calc.formatL(c).replace(" ", "\u00a0"); // que "L." no se separe del número
+  const isActive = m => m.active !== false;
+  const writable = () => !state.loading && !state.syncing && state.canWrite !== false;
+
+  function el(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  const text = (n, t) => { if (n.textContent !== t) n.textContent = t; };
+
+  function toast(msg) {
+    clearTimeout(toastTimer);
+    $("toast").textContent = msg;
+    toastTimer = setTimeout(() => { $("toast").textContent = ""; }, 6000);
+  }
+
+  // Toda escritura pasa por aquí: bloquea el botón, avisa el resultado.
+  async function write(key, fn, okMsg) {
+    if (busy.has(key) || !writable()) return false;
+    busy.add(key); render();
+    let res;
+    try { res = await fn(); } catch (e) { res = { ok: false }; }
+    busy.delete(key);
+    const ok = !!(res && res.ok);
+    toast(ok ? okMsg : (res && res.error) || "No se pudo guardar. Intente de nuevo.");
+    render();
+    return ok;
+  }
+
+  function currentMonth(start) {
+    const m = /^(\d{4})-(\d{2})$/.exec(start || "");
+    if (!m) return 1;
+    const now = new Date();
+    const i = (now.getFullYear() - +m[1]) * 12 + (now.getMonth() + 1 - +m[2]) + 1;
+    return Math.min(MAX_MONTH, Math.max(1, i));
+  }
+
+  function selectMonth(i) {
+    month = Math.min(MAX_MONTH, Math.max(1, i));
+    monthChosen = true;
+    cards.forEach(c => c.close());
+    closeDrugs();
+    render();
+  }
+
+  /* ---------- tarjetas de personas ---------- */
+  function makeCard(id) {
+    const li = el("li", "box person");
+    const who = el("div", "who"), name = el("span", "name"), share = el("span", "money");
+    who.append(name, share);
+    const status = el("p", "state");
+    const main = el("div", "row");
+    const pay = el("button", "primary"); pay.type = "button";
+    const undo = el("button", "plain", "Quitar pago"); undo.type = "button";
+    main.append(pay, undo);
+    const tools = el("div", "row");
+    const ren = el("button", "plain", "Cambiar nombre"); ren.type = "button";
+    const del = el("button", "plain", "Quitar persona"); del.type = "button";
+    tools.append(ren, del);
+
+    const form = el("form", "ask"); form.noValidate = true;
+    const lab = el("label", null, "Nuevo nombre o apodo");
+    const input = el("input"); input.type = "text"; input.maxLength = 40; input.autocomplete = "off";
+    input.id = "ren-" + id; lab.htmlFor = input.id;
+    const fr = el("div", "row");
+    const save = el("button", "primary", "Guardar nombre"); save.type = "submit";
+    const cancelR = el("button", "plain", "Cancelar"); cancelR.type = "button";
+    fr.append(save, cancelR); form.append(lab, input, fr);
+
+    const ask = el("div", "ask");
+    const q = el("p"), ar = el("div", "row");
+    const yes = el("button", "danger"); yes.type = "button";
+    const no = el("button", "plain", "Cancelar"); no.type = "button";
+    ar.append(yes, no); ask.append(q, ar);
+
+    li.append(who, status, main, tools, form, ask);
+    const card = { li, name, share, status, pay, undo, tools, ren, del, form, input, save, ask, q, yes,
+      mode: null, data: null,
+      close() { this.mode = null; } };
+
+    const open = mode => {
+      cards.forEach(c => c.close());
+      card.mode = mode;
+      if (mode === "rename") input.value = card.data.name;
+      render();
+      if (mode === "rename") input.focus(); else if (mode) no.focus();
+    };
+    const close = back => { card.mode = null; render(); if (back) back.focus(); };
+
+    ren.onclick = () => open("rename");
+    del.onclick = () => open("remove");
+    undo.onclick = () => open("unpay");
+    cancelR.onclick = () => close(ren);
+    no.onclick = () => close(card.mode === "unpay" ? undo : del);
+
+    pay.onclick = () => {
+      const d = card.data;
+      write("pay:" + id, () => Store.setPaid(month, id, true, d.cents), "Pago anotado: " + d.name);
+    };
+    yes.onclick = async () => {
+      const d = card.data, m = month;
+      const ok = card.mode === "remove"
+        ? await write("del:" + id, () => Store.removeMember(id), d.name + " ya no participa")
+        : await write("pay:" + id, () => Store.setPaid(m, id, false, 0), "Pago quitado: " + d.name);
+      if (ok) { card.mode = null; render(); }
+    };
+    form.onsubmit = async e => {
+      e.preventDefault();
+      const v = input.value.trim().slice(0, 40);
+      if (!v) { toast("Escriba un nombre."); input.focus(); return; }
+      if (await write("ren:" + id, () => Store.renameMember(id, v), "Nombre guardado")) close(ren);
+    };
+    return card;
+  }
+
+  function fillCard(card, d, id) {
+    card.data = d;
+    const s = d.share, w = writable();
+    const paying = busy.has("pay:" + id);
+    text(card.name, d.name);
+    text(card.share, d.inactive ? "Ya no participa" : money(s.cents));
+    const balance = s.paid ? (s.balanceCents != null ? s.balanceCents : s.cents - s.paidCents) : 0;
+    let msg = "Falta que pague";
+    if (s.paid) {
+      msg = "✓ Pagó " + money(s.paidCents);
+      if (!d.inactive && balance > 0) msg += ". Falta " + money(balance);
+      if (!d.inactive && balance < 0) msg += ". Pagó de más " + money(-balance);
+    }
+    text(card.status, msg);
+    card.li.classList.toggle("paid", !!s.paid);
+    card.status.classList.toggle("ok", !!s.paid && (d.inactive || balance <= 0));
+
+    const short = s.paid && balance > 0;
+    card.pay.hidden = d.inactive || (s.paid && !short);
+    text(card.pay, paying ? "Guardando…" : short ? "Anotar que completó " + money(s.cents) : "Marcar que pagó");
+    card.pay.disabled = !w || paying || !s.cents;
+    card.undo.hidden = !s.paid;
+    card.undo.disabled = !w || paying;
+    card.tools.hidden = d.inactive;
+    card.ren.disabled = card.del.disabled = !w;
+
+    if (!w || (card.mode === "unpay" && !s.paid) || (d.inactive && card.mode !== "unpay")) card.mode = null;
+    card.form.hidden = card.mode !== "rename";
+    card.save.disabled = busy.has("ren:" + id);
+    card.ask.hidden = card.mode !== "remove" && card.mode !== "unpay";
+    if (card.mode === "remove") {
+      text(card.q, "¿Quitar a " + d.name + "? Las cuotas de todos los meses van a cambiar. Los pagos anotados no se borran.");
+      text(card.yes, "Sí, quitar persona");
+    } else if (card.mode === "unpay") {
+      text(card.q, "¿Quitar el pago de " + money(s.paidCents) + " de " + d.name + " en " + Calc.monthLabel(month, cfg()) + "? "
+        + (d.inactive ? "Esa persona ya no participa: para volver a marcarlo hay que incluirla de nuevo."
+          : "Si lo vuelve a marcar, se guardará la cuota actual (" + money(s.cents) + "), no el monto anterior."));
+      text(card.yes, "Sí, quitar pago");
+    }
+    card.yes.disabled = !w || busy.has("del:" + id) || paying;
+  }
+
+  function renderPeople(sum) {
+    const byId = new Map(state.members.map(m => [m.id, m]));
+    const list = $("people");
+    const seen = new Set();
+    let pos = 0;
+    sum.shares.forEach(s => {
+      const m = byId.get(s.memberId);
+      const inactive = !!s.inactive || (m ? !isActive(m) : true);
+      if (inactive && !s.paid) return;
+      let card = cards.get(s.memberId);
+      if (!card) { card = makeCard(s.memberId); cards.set(s.memberId, card); }
+      seen.add(s.memberId);
+      fillCard(card, { name: m ? m.name : "Persona quitada", cents: s.cents, share: s, inactive }, s.memberId);
+      // solo mover si cambió de lugar: mover un nodo le quita el foco
+      if (list.children[pos] !== card.li) list.insertBefore(card.li, list.children[pos] || null);
+      pos++;
+    });
+    cards.forEach((c, id) => { if (!seen.has(id)) { c.li.remove(); cards.delete(id); } });
+  }
+
+  function renderGone(full) {
+    const gone = state.members.filter(m => !isActive(m));
+    const list = $("gone-list"), w = writable();
+    $("gone").hidden = !gone.length;
+    gone.forEach((m, pos) => {
+      let row = goneRows.get(m.id);
+      if (!row) {
+        const li = el("li", "med"), name = el("span"), btn = el("button", "plain"); btn.type = "button";
+        li.append(name, btn);
+        btn.onclick = () => write("back:" + m.id, () => Store.restoreMember(m.id), row.name.textContent + " vuelve a participar");
+        row = { li, name, btn };
+        goneRows.set(m.id, row);
+      }
+      text(row.name, m.name);
+      const saving = busy.has("back:" + m.id);
+      text(row.btn, saving ? "Guardando…" : "Volver a incluir");
+      row.btn.setAttribute("aria-label", "Volver a incluir a " + m.name);
+      row.btn.disabled = !w || full || saving;
+      if (list.children[pos] !== row.li) list.insertBefore(row.li, list.children[pos] || null);
+    });
+    goneRows.forEach((r, id) => { if (!gone.some(m => m.id === id)) { r.li.remove(); goneRows.delete(id); } });
+  }
+
+  /* ---------- medicamentos ---------- */
+  const every = cycle => cycle === "w" ? "cada semana" : Number(cycle) === 1 ? "cada mes" : "cada " + cycle + " meses";
+
+  // "L. 2,553.90", "2553.9" o "1500" -> centavos, sin usar decimales flotantes
+  function parsePrice(v) {
+    const s = v.replace(/^\s*L\.?/i, "").trim();
+    const m = /^(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?$/.exec(s);
+    if (!m) return null;
+    const cents = Number(m[1].replace(/,/g, "")) * 100 + Number((m[2] || "").padEnd(2, "0"));
+    return cents > 0 && cents <= MAX_PRICE ? cents : null;
+  }
+  const priceText = c => money(c).replace(/^L\.\s/, "");
+
+  function rangeText(med) {
+    const r = [...med.ranges].sort((a, b) => a.from - b.from);
+    if (!r.length) return "No se paga en ningún mes.";
+    return "Se paga " + r.map(x => x.to == null ? "desde el mes " + x.from
+      : x.to === x.from ? "solo el mes " + x.from : "del mes " + x.from + " al " + x.to).join(" y ") + ".";
+  }
+
+  function button(label, cls, onclick) {
+    const b = el("button", cls, label); b.type = "button";
+    if (onclick) b.onclick = onclick;
+    return b;
+  }
+  let fieldId = 0;
+  function field(parent, label, control) {
+    control.id = "f" + (++fieldId);
+    const l = el("label", null, label); l.htmlFor = control.id;
+    parent.append(l, control);
+    return control;
+  }
+  function monthSelect(value, none) {
+    const s = el("select"), c = cfg();
+    if (none) s.add(new Option(none, ""));
+    for (let i = 1; i <= MAX_MONTH; i++) s.add(new Option(Calc.monthLabel(i, c), String(i)));
+    s.value = String(value);
+    return s;
+  }
+  const fixed = "Cambia las cuotas de todo el grupo. Los pagos ya anotados no cambian.";
+
+  // Formulario de agregar (med = null) o editar. Se crea al abrir y no se vuelve a pintar.
+  function medForm(med, done) {
+    const form = el("form"); form.noValidate = true;
+    const name = el("input"); name.type = "text"; name.maxLength = 60; name.autocomplete = "off";
+    const price = el("input"); price.type = "text"; price.inputMode = "decimal"; price.autocomplete = "off";
+    const cycle = el("select");
+    cycle.add(new Option("Cada semana", "w"));
+    for (let i = 1; i <= 12; i++) cycle.add(new Option(i === 1 ? "Cada mes" : "Cada " + i + " meses", String(i)));
+    const from = monthSelect(month);
+    field(form, "Nombre del medicamento", name);
+    field(form, "Cada cuánto se compra", cycle);
+    field(form, "Precio de cada compra, en lempiras", price);
+    field(form, med ? "El precio nuevo se aplica desde" : "Se empieza a pagar desde", from);
+    const info = el("p", "soft"), err = el("p", "err");
+    err.setAttribute("role", "alert");
+    const save = el("button", "primary", med ? "Guardar cambios" : "Guardar medicamento"); save.type = "submit";
+    const row = el("div", "row"); row.append(save, button("Cancelar", "plain", done));
+    form.append(info, err, row);
+
+    let typed = false, picked = false; // qué cambió la persona: solo eso se envía
+    name.value = med ? med.name : "";
+    cycle.value = "1";
+    const preset = () => {
+      if (!med) return;
+      if (!typed) price.value = priceText(Calc.priceFor(med, +from.value));
+      if (!picked) cycle.value = String(Calc.cycleFor(med, +from.value));
+    };
+    const explain = () => {
+      const m = +from.value;
+      const later = med && med.prices.some(p => p.from > m);
+      text(info, (med && m > 1 ? "Si cambia el precio o cada cuánto se compra, los meses anteriores al mes " + m + " quedan igual. " : "")
+        + (later ? "Un cambio de precio o de frecuencia reemplaza los anotados para después. " : "") + fixed);
+    };
+    price.oninput = () => { typed = true; };
+    from.onchange = () => { preset(); explain(); };
+    cycle.onchange = () => { picked = true; explain(); };
+    preset(); explain();
+
+    const key = med ? "med:" + med.id : "med-new";
+    form.onsubmit = async e => {
+      e.preventDefault();
+      const n = name.value.trim(), cents = parsePrice(price.value);
+      if (!n) { text(err, "Escriba el nombre del medicamento."); name.focus(); return; }
+      if (cents == null) { text(err, "Escriba el precio con números, como 1500 o 2,350.41 (máximo 1,000,000)."); price.focus(); return; }
+      text(err, "");
+      const data = { name: n, cycle: cycle.value === "w" ? "w" : +cycle.value, priceCents: cents };
+      const m = +from.value;
+      if (med) {
+        if (n === med.name.trim()) delete data.name;
+        if (!picked) delete data.cycle;
+        if (!typed) delete data.priceCents;
+        if (!Object.keys(data).length) { toast("No había cambios que guardar."); done(); return; }
+      }
+      const ok = await write(key, () => med ? Store.editMed(med.id, data, m) : Store.addMed(data, m),
+        med ? "Cambios guardados" : "Se agregó " + n);
+      if (ok) done();
+    };
+    return { node: form, first: name, key, save };
+  }
+
+  // "los meses 6 al 8 y el mes 12 en adelante"
+  function monthList(list) {
+    const runs = [];
+    list.forEach(m => {
+      const last = runs[runs.length - 1];
+      if (last && last[1] === m - 1) last[1] = m; else runs.push([m, m]);
+    });
+    return runs.map(([a, b]) => b === MAX_MONTH && a < b ? "el mes " + a + " en adelante"
+      : a === b ? "el mes " + a : "los meses " + a + " al " + b).join(" y ");
+  }
+
+  // Qué fechas ya anotadas se pierden o cambian al guardar (ver Store).
+  function losses(med, kind, v) {
+    if (kind === "del") return "";
+    if (kind === "end") {
+      const end = v ? +v : null;
+      const next = [...med.ranges].sort((a, b) => a.from - b.from).filter(r => end == null || r.from <= end)
+        .map(r => ({ from: r.from, to: r.to }));
+      if (!next.length) return "No se paga antes de ese mes. Para pagarlo, use “Volver a pagarlo”.";
+      next[next.length - 1].to = end;
+      const added = [], removed = [];
+      for (let m = 1; m <= MAX_MONTH; m++) {
+        const was = Calc.isActiveIn(med, m), will = Calc.isActiveIn({ ranges: next }, m);
+        if (will && !was) added.push(m);
+        if (was && !will) removed.push(m);
+      }
+      if (!added.length && !removed.length) return "";
+      return "Ojo: " + [added.length ? "se AGREGA el cobro en " + monthList(added) : "",
+        removed.length ? "se QUITA el cobro en " + monthList(removed) : ""].filter(Boolean).join(" y ") + "."
+        + (added.length ? " Si solo quiere pagarlo otra vez desde un mes, mejor use “Volver a pagarlo”." : "");
+    }
+    const m = +v;
+    const lost = med.ranges.filter(r => kind === "off" ? r.from > m : r.from > m || (r.to != null && r.to >= m));
+    if (!lost.length) return "";
+    return "Ojo: se descarta lo que estaba anotado para más adelante. Hoy dice: “" + rangeText(med) + "”";
+  }
+
+  // Panel para dejar de pagar, reactivar, fijar el último mes o eliminar.
+  function medAction(med, kind, done) {
+    const node = el("div"), key = "med:" + med.id;
+    const q = el("p"), row = el("div", "row");
+    let sel = null;
+    if (kind === "off") sel = monthSelect(month);
+    if (kind === "on") sel = monthSelect(month);
+    if (kind === "end") {
+      const last = [...med.ranges].sort((a, b) => a.from - b.from).pop();
+      sel = monthSelect(last && last.to != null ? last.to : "", "Sin mes final (sigue siempre)");
+    }
+    if (sel) field(node, { off: "Ya no se paga a partir de", on: "Se vuelve a pagar desde", end: "Último mes que se paga" }[kind], sel);
+    const warn = el("p", "warn"); warn.setAttribute("role", "status");
+    const yes = button("", kind === "del" || kind === "off" ? "danger" : "primary");
+    const no = button("Cancelar", "plain", done);
+    row.append(yes, no); node.append(q, warn, row);
+    const explain = () => {
+      const v = sel && sel.value, name = med.name;
+      let t, b;
+      if (kind === "off") { b = "Sí, dejar de pagarlo"; t = name + " deja de contarse desde el mes " + v + " en adelante. Los meses anteriores quedan igual. "; }
+      if (kind === "on") { b = "Sí, volver a pagarlo"; t = name + " se cuenta otra vez desde el mes " + v + " en adelante. "; }
+      if (kind === "end") { b = "Guardar último mes"; t = v ? name + " se paga hasta el mes " + v + " y después ya no. " : name + " se sigue pagando sin mes final. "; }
+      if (kind === "del") { b = "Sí, eliminar"; t = "¿Eliminar " + name + "? Se borra de TODOS los meses, también de los anteriores. Para que solo deje de pagarse, use “Dejar de pagar”. "; }
+      text(q, t + fixed);
+      text(yes, b);
+      const lost = losses(drugs.has(med.id) ? drugs.get(med.id).med : med, kind, v);
+      warn.hidden = !lost;
+      text(warn, lost);
+    };
+    if (sel) sel.onchange = explain;
+    explain();
+    yes.onclick = async () => {
+      const v = sel && sel.value;
+      const call = {
+        off: () => Store.disableMed(med.id, +v), on: () => Store.enableMed(med.id, +v),
+        end: () => Store.setMedEnd(med.id, v ? +v : null), del: () => Store.removeMed(med.id)
+      }[kind];
+      const msg = { off: "Listo: " + med.name + " deja de pagarse", on: "Listo: " + med.name + " vuelve a pagarse",
+        end: "Último mes guardado", del: "Se eliminó " + med.name }[kind];
+      if (await write(key, call, msg)) done();
+    };
+    return { node, first: sel || no, key, save: yes };
+  }
+
+  function makeDrug(id) {
+    const li = el("li", "box drug");
+    const who = el("div", "who"), name = el("b"), cost = el("span", "money cost");
+    who.append(name, cost);
+    const price = el("p", "soft"), when = el("p", "soft"), buy = el("p", "buy");
+    const toggle = button("Cambiar", "plain");
+    const panel = el("div", "ask");
+    li.append(who, price, when, buy, toggle, panel);
+    const d = { li, name, cost, price, when, buy, toggle, panel, med: null, open: null };
+
+    d.close = () => { d.open = null; panel.replaceChildren(); panel.hidden = true; toggle.setAttribute("aria-expanded", "false"); };
+    const back = () => { d.close(); render(); toggle.focus(); };
+    const show = kind => {
+      const med = d.med;
+      const p = kind === "edit" ? medForm(med, back) : medAction(med, kind, back);
+      d.open = p;
+      panel.replaceChildren(p.node);
+      render();
+      p.first.focus();
+    };
+    const menu = () => {
+      closeDrugs(); closeNew();
+      const med = d.med, box = el("div", "stack");
+      box.append(button("Cambiar nombre o precio", "", () => show("edit")));
+      if (med.ranges.some(r => r.to == null || r.to >= month)) box.append(button("Dejar de pagar desde un mes", "", () => show("off")));
+      if (!med.active) box.append(button("Volver a pagarlo", "", () => show("on")));
+      if (med.ranges.length) box.append(button("Poner o cambiar el último mes", "", () => show("end")));
+      box.append(button("Eliminar de todos los meses", "danger", () => show("del")), button("Cerrar", "plain", back));
+      d.open = { node: box };
+      panel.replaceChildren(box); panel.hidden = false;
+      toggle.setAttribute("aria-expanded", "true");
+      render();
+    };
+    toggle.onclick = () => d.open ? back() : menu();
+    d.close();
+    return d;
+  }
+
+  function closeDrugs() { drugs.forEach(d => d.close()); closeNew(); }
+  function closeNew() { newForm = null; $("med-new").replaceChildren(); }
+
+  // Coloca el nodo en su lugar; si hubo que moverlo, le devuelve el foco.
+  function place(list, node, pos) {
+    if (list.children[pos] === node) return;
+    const focused = node.contains(document.activeElement) ? document.activeElement : null;
+    list.insertBefore(node, list.children[pos] || null);
+    if (focused) focused.focus();
+  }
+
+  function renderDrugs(c) {
+    const all = Calc.medsFor(month, c, meds()), w = writable(), seen = new Set();
+    let on = 0, off = 0;
+    all.forEach(med => {
+      let d = drugs.get(med.id);
+      if (!d) { d = makeDrug(med.id); drugs.set(med.id, d); }
+      seen.add(med.id);
+      d.med = med;
+      text(d.name, med.name);
+      text(d.cost, med.active ? money(med.costCents) + " al mes" : "No se cobra");
+      text(d.price, "Precio: " + money(med.priceCents) + " " + every(med.cycleNow));
+      text(d.when, rangeText(med));
+      d.buy.hidden = !(med.active && med.cycleNow !== "w" && med.cycleNow > 1);
+      text(d.buy, "Se compra " + every(med.cycleNow) + " (" + money(med.priceCents) + " de una vez). Guarde " + money(med.costCents) + " cada mes.");
+      d.li.classList.toggle("off", !med.active);
+      if (!w) d.close();
+      d.toggle.disabled = !w;
+      d.toggle.setAttribute("aria-label", "Cambiar " + med.name);
+      text(d.toggle, d.open ? "Cerrar opciones" : "Cambiar");
+      d.panel.hidden = !d.open;
+      if (d.open && d.open.save) d.open.save.disabled = busy.has(d.open.key);
+      if (med.active) place($("meds"), d.li, on++); else place($("meds-off"), d.li, off++);
+    });
+    drugs.forEach((d, id) => { if (!seen.has(id)) { d.li.remove(); drugs.delete(id); } });
+    $("meds-none").hidden = on > 0;
+    $("off").hidden = !off;
+    text($("meds-sub"), "Lo que cuesta cada uno en " + Calc.monthLabel(month, c) + ".");
+
+    const full = all.length >= MAX_MEDS;
+    if (!w && newForm) closeNew();
+    $("med-open").disabled = !w || (full && !newForm);
+    $("med-open").setAttribute("aria-expanded", String(!!newForm));
+    text($("med-open"), newForm ? "Cerrar" : "Agregar medicamento");
+    $("med-full").hidden = !full;
+    $("med-new").hidden = !newForm;
+    if (newForm) newForm.save.disabled = busy.has(newForm.key) || full;
+  }
+
+  /* ---------- pintado ---------- */
+  function renderPill(c) {
+    const pill = $("pill");
+    const first = Math.min(MAX_MONTH - 3, Math.max(1, month - 1));
+    [...pill.children].forEach((b, k) => {
+      const i = first + k;
+      const label = Calc.monthLabel(i, c), date = label.split(" · ")[1];
+      b.dataset.m = i;
+      b.setAttribute("aria-pressed", String(i === month));
+      b.setAttribute("aria-label", label);
+      text(b.children[0], "Mes");
+      text(b.children[1], String(i));
+      text(b.children[2], date ? date.slice(0, 3) + " " + date.slice(-4) : "");
+    });
+    const jump = $("jump");
+    for (let i = 1; i <= MAX_MONTH; i++) text(jump.options[i - 1], Calc.monthLabel(i, c));
+    if (jump.value !== String(month)) jump.value = String(month);
+    $("prev").disabled = month <= 1;
+    $("next").disabled = month >= MAX_MONTH;
+  }
+
+  function render() {
+    const c = cfg();
+    const active = state.members.filter(isActive);
+    const budget = Calc.budgetFor(month, c, meds());
+    const w = writable();
+
+    // avisos
+    const waiting = state.loading || state.syncing;
+    $("n-load").hidden = !waiting || !!state.error;
+    text($("n-load"), state.loading ? "Cargando los datos compartidos…" : "Actualizando los datos compartidos… Un momento antes de hacer cambios.");
+    const ro = !waiting && state.canWrite === false;
+    $("n-ro").hidden = !ro;
+    text($("n-ro"), state.mode === "local" ? "Sin conexión a los datos compartidos; nada se guarda. Revise el internet y vuelva a abrir la página. Los montos son un ejemplo." : "Solo lectura: puede ver las cuentas, pero no cambiarlas.");
+    $("n-err").hidden = !state.error;
+    text($("n-err"), state.error || "");
+
+    // etiqueta principal
+    const n = active.length || sim;
+    const parts = Calc.split(budget.totalCents, active.length ? active
+      : Array.from({ length: sim }, (_, i) => ({ id: "sim" + i, name: "", order: i })));
+    const high = Math.max(...parts.map(p => p.cents));
+    const lower = parts.filter(p => p.cents < high).length;
+    text($("h-month"), Calc.monthLabel(month, c));
+    text($("h-budget"), budget.meds.length === 1 ? "1 medicamento" : budget.meds.length + " medicamentos");
+    text($("h-lead"), n === 1 ? "Una sola persona paga" : "A cada quien le toca, entre " + n + " personas" + (active.length ? "" : " (ejemplo)"));
+    text($("h-share"), money(high));
+    $("h-cent").hidden = !lower;
+    text($("h-cent"), "Para que la suma salga exacta, a " + lower + (lower === 1 ? " persona le toca" : " personas les toca") + " 1 centavo menos.");
+    text($("h-total"), money(budget.totalCents));
+
+    renderPill(c);
+
+    // personas y progreso
+    const sum = Calc.monthSummary(month, c, state.members, state.payments || {}, meds());
+    renderPeople(sum);
+    $("empty").hidden = active.length > 0;
+    text($("empty-text"), state.mode === "local" ? "Aquí no se pueden ver las personas guardadas."
+      : state.error ? "Todavía no se pudieron leer las personas guardadas."
+      : waiting ? "Cargando las personas…"
+      : state.canWrite === false ? "Todavía no hay personas anotadas."
+      : "Todavía no hay personas anotadas. Agregue abajo a quienes van a pagar.");
+
+    $("progress").hidden = !active.length && !sum.collectedCents;
+    text($("s-got"), money(sum.collectedCents));
+    text($("s-left"), money(sum.pendingCents));
+    const pct = sum.totalCents ? Math.min(100, Math.floor(sum.collectedCents * 100 / sum.totalCents)) : 0;
+    $("bar").firstElementChild.style.width = pct + "%";
+    $("bar").setAttribute("aria-valuenow", pct);
+    const extra = sum.collectedCents - sum.totalCents;
+    $("s-extra").hidden = extra <= 0;
+    text($("s-extra"), "Se juntó de más: " + money(Math.max(0, extra)));
+
+    const full = active.length >= MAX_PEOPLE;
+    $("add-name").disabled = !w;
+    $("add-btn").disabled = !w || full || busy.has("add");
+    text($("add-btn"), busy.has("add") ? "Guardando…" : "Agregar persona");
+    text($("add-help"), full ? "Ya hay " + MAX_PEOPLE + " personas, que es el máximo."
+      : "Use un apodo, como “Tía” o “Beto”. Al agregar a alguien cambian las cuotas de todos los meses.");
+    renderGone(full);
+
+    renderDrugs(c);
+
+    // tabla
+    text($("th-month"), "Cada una paga en el mes " + month);
+    $("table").replaceChildren(...Calc.tableByPeople(month, c, meds(), 6).map(r => {
+      const tr = el("tr", r.n === n ? "me" : "");
+      tr.append(el("td", null, String(r.n)), el("td", "money", money(r.cents)));
+      return tr;
+    }));
+
+    // ajustes
+    const saving = busy.has("cfg");
+    for (const id of ["weeks", "sm", "sy", "start-btn", "start-yes"]) $(id).disabled = !w || saving;
+    // si otra persona ya guardó ese valor, no queda nada que confirmar
+    if (pendingCfg && !saving && (!w || Object.keys(pendingCfg).every(k => pendingCfg[k] === c[k]))) pendingCfg = null;
+    const shownCfg = Object.assign({}, c, pendingCfg || {});
+    if ($("weeks").value !== shownCfg.weeks) $("weeks").value = shownCfg.weeks;
+    $("cfg-ask").hidden = !pendingCfg;
+    $("cfg-yes").disabled = !w || saving;
+    $("cfg-no").disabled = saving;
+    if (!startDirty) {
+      const m = /^(\d{4})-(\d{2})$/.exec(c.startMonth || "");
+      const now = new Date();
+      ensureYear(m ? m[1] : String(now.getFullYear()));
+      if (document.activeElement !== $("sm")) $("sm").value = m ? m[2] : "";
+      if (document.activeElement !== $("sy")) $("sy").value = m ? m[1] : String(now.getFullYear());
+    }
+    if (!w) $("start-ask").hidden = true;
+
+    const other = c.weeks === "4" ? "4.33" : "4";
+    const weekly = budget.meds.some(m => m.cycleNow === "w");
+    $("note-weeks").hidden = !weekly;
+    if (weekly) text($("note-weeks"), "Las compras semanales se están contando con " + c.weeks + " semanas por mes. Con " + other
+      + " semanas, el total de " + Calc.monthLabel(month, c) + " sería "
+      + money(Calc.budgetFor(month, Object.assign({}, c, { weeks: other }), meds()).totalCents) + ".");
+  }
+
+  /* ---------- controles fijos ---------- */
+  function ensureYear(y) {
+    const sy = $("sy");
+    if (![...sy.options].some(o => o.value === y)) sy.add(new Option(y, y));
+  }
+
+  function setup() {
+    $("med-open").onclick = () => {
+      if (newForm) { closeNew(); render(); return; }
+      closeDrugs();
+      newForm = medForm(null, () => { closeNew(); render(); $("med-open").focus(); });
+      $("med-new").append(newForm.node);
+      render();
+      newForm.first.focus();
+    };
+    for (let k = 0; k < 4; k++) {
+      const b = el("button"); b.type = "button";
+      b.append(el("span"), el("b"), el("span"));
+      b.onclick = () => selectMonth(+b.dataset.m);
+      $("pill").append(b);
+    }
+    for (let i = 1; i <= MAX_MONTH; i++) $("jump").add(new Option("Mes " + i, String(i)));
+    $("jump").onchange = e => selectMonth(+e.target.value);
+    $("prev").onclick = () => selectMonth(month - 1);
+    $("next").onclick = () => selectMonth(month + 1);
+
+    for (let i = 1; i <= MAX_PEOPLE; i++) $("sim").add(new Option(i === 1 ? "1 persona" : i + " personas", String(i)));
+    $("sim").value = String(sim);
+    $("sim").onchange = e => { sim = +e.target.value; render(); };
+
+    $("add").onsubmit = async e => {
+      e.preventDefault();
+      const input = $("add-name"), name = input.value.trim().slice(0, 40);
+      if (!writable()) return;
+      if (!name) { toast("Escriba un nombre o apodo."); input.focus(); return; }
+      if (state.members.filter(isActive).length >= MAX_PEOPLE) return;
+      if (await write("add", () => Store.addMember(name), "Se agregó a " + name)) input.value = "";
+    };
+
+    const saveCfg = (partial, msg) => write("cfg", () => Store.setConfig(partial), msg);
+
+    // weeks cambia cuotas de meses ya pagados: pide confirmación
+    const askCfg = (partial, control) => {
+      const same = Object.keys(partial).every(k => partial[k] === cfg()[k]);
+      pendingCfg = same ? null : partial;
+      if (pendingCfg) {
+        text($("cfg-q"), "¿Contar las compras semanales con " + partial.weeks + " semanas por mes?"
+          + " Cambian las cuotas para todo el grupo, también en meses ya pagados. Los pagos anotados no cambian.");
+        cfgControl = control;
+      }
+      render();
+    };
+    let cfgControl = null;
+    const closeCfg = () => { pendingCfg = null; render(); if (cfgControl) cfgControl.focus(); };
+    $("weeks").onchange = e => askCfg({ weeks: e.target.value }, e.target);
+    $("cfg-no").onclick = closeCfg;
+    $("cfg-yes").onclick = async () => {
+      if (pendingCfg && await saveCfg(pendingCfg, "Ajuste guardado")) closeCfg();
+    };
+
+    $("sm").add(new Option("Sin fecha", ""));
+    MONTHS.forEach((m, i) => $("sm").add(new Option(m, String(i + 1).padStart(2, "0"))));
+    const y = new Date().getFullYear();
+    for (let a = y - 2; a <= y + 2; a++) $("sy").add(new Option(String(a), String(a)));
+
+    const picked = () => $("sm").value ? $("sy").value + "-" + $("sm").value : null;
+    const resetStart = () => { startDirty = false; $("start-ask").hidden = true; render(); };
+    $("sm").onchange = $("sy").onchange = () => { startDirty = true; $("start-ask").hidden = true; };
+    $("start-btn").onclick = () => {
+      const v = picked();
+      if (v === (cfg().startMonth || null)) { toast("Ese ya es el mes de inicio."); return; }
+      text($("start-q"), (v ? "¿Empezar el Mes 1 en " + MONTHS[+$("sm").value - 1] + " " + $("sy").value + "?" : "¿Quitar la fecha de inicio?")
+        + " Cambia para todo el grupo. Los pagos anotados se quedan en su número de mes (Mes 1, Mes 2…).");
+      $("start-ask").hidden = false;
+      $("start-no").focus();
+    };
+    $("start-no").onclick = () => { resetStart(); $("start-btn").focus(); };
+    $("start-yes").onclick = async () => {
+      if (await saveCfg({ startMonth: picked() }, "Mes de inicio guardado")) {
+        monthChosen = false;
+        month = currentMonth(cfg().startMonth);
+        resetStart();
+      }
+    };
+  }
+
+  function onState(s) {
+    state = Object.assign({}, state, s, { members: (s && s.members) || [], payments: (s && s.payments) || {}, meds: (s && s.meds) || state.meds });
+    if (!monthChosen && !state.loading) month = currentMonth(cfg().startMonth);
+    render();
+  }
+
+  setup();
+  render(); // la calculadora se ve antes de tener datos
+  const offline = () => onState({ loading: false, mode: "local", canWrite: false });
+  if (typeof Store === "undefined") offline();
+  else {
+    Store.subscribe(onState);
+    Promise.resolve(Store.init()).catch(() => {
+      onState({ loading: false, canWrite: false, error: "No se pudieron abrir los datos compartidos." });
+    });
+  }
+})();
+</script>
+</template>
+<script>
+/* Pantalla de clave. Necesita window.MED_CFG, window.MedWeb (db-supabase.js) y,
+   antes de este script, <template id="med-app"> con el markup y los scripts de la app. */
+(() => {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const SAVED = "med_clave", MIN = 8;
+  let creating = false, busy = false, started = false;
+
+  const saved = {
+    get() { try { return localStorage.getItem(SAVED); } catch { return null; } },
+    set(v) { try { localStorage.setItem(SAVED, v); } catch { /* se pedirá la próxima vez */ } },
+    clear() { try { localStorage.removeItem(SAVED); } catch { /* nada que borrar */ } },
+  };
+
+  const LOCKED = "Se escribió mal la clave demasiadas veces. Espere 15 minutos e intente de nuevo.";
+  const OFFLINE = "No se pudo conectar. Revise el internet e intente de nuevo.";
+
+  function waiting(msg, canRetry) {
+    $("gate-msg").hidden = false;
+    $("gate-msg").textContent = msg;
+    $("gate-msg").className = "";
+    $("gate-retry").hidden = !canRetry;
+    $("gate-form").hidden = true;
+  }
+
+  function showForm(isNew, error) {
+    creating = isNew;
+    $("gate-msg").hidden = !isNew;
+    $("gate-msg").textContent = isNew
+      ? "Es la primera vez. Cree una clave para su grupo (mínimo " + MIN + " letras o números) y compártala solo con quienes deban entrar. Guárdela bien."
+      : "";
+    $("gate-msg").className = isNew ? "warn" : "";
+    $("gate-retry").hidden = true;
+    $("gate-form").hidden = false;
+    $("gate-again").hidden = !isNew;
+    $("gate-label").textContent = isNew ? "Cree una clave" : "Clave del grupo";
+    $("gate-key").autocomplete = isNew ? "new-password" : "current-password";
+    $("gate-go").textContent = isNew ? "Crear clave y entrar" : "Entrar";
+    $("gate-err").textContent = error || "";
+  }
+
+  function loadApp() {
+    const tpl = $("med-app");
+    // los <script> de una plantilla se ejecutan, en orden, al insertarlos
+    if (tpl) document.body.insertBefore(document.importNode(tpl.content, true), $("gate-out"));
+    else window.MedApp();
+  }
+
+  // MedWeb.start rechaza con error.code; una sola petición comprueba y abre.
+  async function enter(key) {
+    await window.MedWeb.start(key);
+    saved.set(key);
+    $("gate-key").value = $("gate-key2").value = "";
+    $("gate").hidden = true;
+    $("gate-out").hidden = false;
+    if (!started) { started = true; loadApp(); }
+  }
+
+  const WRONG = "Esa clave no es correcta. Revise mayúsculas y vuelva a escribirla.";
+
+  // true si entró; si no, el código: bad_key, locked o no_key. Otros errores se propagan.
+  async function tryKey(key) {
+    try {
+      await enter(key);
+      return true;
+    } catch (e) {
+      if (e.code === "bad_key" || e.code === "no_key") saved.clear();
+      if (e.code === "bad_key" || e.code === "no_key" || e.code === "locked") return e.code;
+      throw e;
+    }
+  }
+
+  async function begin() {
+    waiting("Abriendo…");
+    try {
+      const key = saved.get();
+      if (key) {
+        const res = await tryKey(key);
+        if (res === "no_key") showForm(true);
+        else if (res !== true) showForm(false, res === "locked" ? LOCKED : "La clave guardada en este equipo ya no sirve. Escríbala de nuevo.");
+        return;
+      }
+      const status = await window.MedWeb.rpc("med_status", {});
+      if (!status || typeof status.has_key !== "boolean") throw new Error("status");
+      showForm(!status.has_key);
+    } catch {
+      waiting(OFFLINE, true);
+    }
+  }
+
+  async function submit(e) {
+    e.preventDefault();
+    if (busy) return;
+    const key = $("gate-key").value.trim(), err = $("gate-err");
+    err.textContent = "";
+    if (!key) { err.textContent = "Escriba la clave."; $("gate-key").focus(); return; }
+    if (creating) {
+      if (key.length < MIN) { err.textContent = "La clave debe tener por lo menos " + MIN + " letras o números."; $("gate-key").focus(); return; }
+      if (key !== $("gate-key2").value.trim()) { err.textContent = "Las dos claves no son iguales. Revíselas."; $("gate-key2").focus(); return; }
+    }
+    const label = $("gate-go").textContent;
+    busy = true;
+    $("gate-go").disabled = true;
+    $("gate-go").textContent = "Un momento…";
+    let problem = null;
+    try {
+      if (creating) {
+        const r = await window.MedWeb.rpc("med_setup", { p_key: key });
+        if (!r || r.ok === false) {
+          const status = await window.MedWeb.rpc("med_status", {});
+          if (status && status.has_key) showForm(false, "Alguien ya creó la clave. Pídasela a esa persona y escríbala aquí.");
+          else problem = r && r.code === "long_key" ? "La clave es demasiado larga. Use una más corta."
+            : r && r.code === "weak_key" ? "La clave debe tener por lo menos " + MIN + " letras o números."
+            : "No se pudo crear la clave. Intente de nuevo.";
+        } else {
+          creating = false;
+          await enter(key);
+        }
+      } else {
+        const res = await tryKey(key);
+        if (res === "no_key") showForm(true);
+        else if (res !== true) problem = res === "locked" ? LOCKED : WRONG;
+      }
+    } catch {
+      problem = OFFLINE;
+    }
+    busy = false;
+    $("gate-go").disabled = false;
+    if ($("gate-go").textContent === "Un momento…") $("gate-go").textContent = label;
+    if (problem) err.textContent = problem;
+  }
+
+  $("gate-form").addEventListener("submit", submit);
+  $("gate-retry").addEventListener("click", begin);
+  $("gate-show").addEventListener("change", e => {
+    $("gate-key").type = $("gate-key2").type = e.target.checked ? "text" : "password";
+  });
+  $("gate-exit").addEventListener("click", () => {
+    saved.clear();
+    try { window.MedWeb.stop(); } finally { location.reload(); }
+  });
+  begin();
+})();
+</script>
+</body>
+</html>
